@@ -446,9 +446,9 @@ export async function attachOnlineMultiplayer(server, options = {}) {
     t.updatedAt=Date.now(); broadcastTournament(t); persist();
   }
   function recordTournamentResult(room,result) {
-    const t=room.tournamentId?tournaments.get(room.tournamentId):null; if(!t)return;
+    const t=room.tournamentId?tournaments.get(room.tournamentId):null; if(!t)return null;
     const round=t.rounds.find(r=>r.number===room.tournamentRound), match=round?.matches.find(m=>m.roomCode===room.code);
-    if(!match||match.status==='finished')return;
+    if(!match||match.status==='finished')return null;
     match.result=result; match.status='finished'; match.finishedAt=Date.now();
     if(result==='1-0')t.scores[match.white]=(Number(t.scores[match.white])||0)+1;
     else if(result==='0-1')t.scores[match.black]=(Number(t.scores[match.black])||0)+1;
@@ -456,7 +456,7 @@ export async function attachOnlineMultiplayer(server, options = {}) {
     if(round.matches.every(m=>m.status==='finished')){round.status='complete';t.status=t.currentRound>=t.roundsPlanned?'finished':'round_complete';}
     t.updatedAt=Date.now();
     for(const id of [match.white,match.black]){const peer=peerByPlayer.get(id);if(peer?.roomCode===room.code)peer.roomCode=null;}
-    broadcastTournament(t); persist();
+    return t;
   }
   function createTournament(peer,data) {
     if(peer.roomCode||peer.queueKey||peer.spectatingCode)return fail(peer,'Leave your current game, queue, or spectating room before creating a tournament.');
@@ -489,7 +489,7 @@ export async function attachOnlineMultiplayer(server, options = {}) {
     try{startTournamentRound(t);}catch(error){fail(peer,error.message||'Could not start the tournament round.');}
   }
 
-  function finishRoom(room, result, title) {
+  async function finishRoom(room, result, title) {
     if (room.status === 'finished') return;
     room.status = 'finished'; room.result = result; room.resultTitle = title; room.turnStartedAt = null;
     room.updatedAt = Date.now(); room.drawOfferBy = null;
@@ -522,10 +522,15 @@ export async function attachOnlineMultiplayer(server, options = {}) {
       recent.unshift(entry); serviceStore.matches = recent.slice(0, 100);
     }
     room.ratingChange = ratingChange; room.updatedAt = Date.now();
-    if (room.tournamentId) recordTournamentResult(room, result);
+    const completedTournament = room.tournamentId ? recordTournamentResult(room, result) : null;
     if (room.disconnectTimer) clearTimeout(room.disconnectTimer);
     room.disconnectTimer = null;
-    broadcastRoom(room); persist();
+    // Flush the final room, rating, match-history, and tournament state before
+    // notifying clients that the result is complete. This makes the finished
+    // state durable before the UI advances or a reconnect can observe it.
+    await persist();
+    if (completedTournament) broadcastTournament(completedTournament);
+    broadcastRoom(room);
   }
   function timeoutRoom(room, side) {
     const opponent = side === 'white' ? 'black' : 'white';
