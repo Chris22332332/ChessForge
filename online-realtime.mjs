@@ -126,7 +126,7 @@ class WebSocketPeer {
 
 export async function attachOnlineMultiplayer(server, options = {}) {
   const root = options.root || process.cwd();
-  const dataDir = process.env.CHESSFORGE_DATA_DIR || path.join(root, 'data');
+  const dataDir = options.dataDir || process.env.CHESSFORGE_DATA_DIR || path.join(root, 'data');
   const dataFile = path.join(dataDir, 'online-store.json');
   const players = new Map();
   const rooms = new Map();
