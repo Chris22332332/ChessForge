@@ -695,3 +695,73 @@ img,canvas,video{max-width:100%}
 .online-join-fields-large{grid-template-columns:minmax(0,1fr) auto auto}
 .online-join-fields-large .btn{min-height:42px;white-space:nowrap}
 @media(max-width:760px){.online-join-fields-large{grid-template-columns:minmax(0,1fr)}}
+
+
+/* Board-only fullscreen: keep the 8x8 board square and fit it to the live viewport. */
+#play-board-focus:fullscreen,
+body.chess-play-board-fullscreen #play-board-focus,
+#battle-board-focus:fullscreen,
+body.chess-battle-board-fullscreen #battle-board-focus {
+  position:fixed !important; inset:0 !important; z-index:2147483000 !important;
+  box-sizing:border-box !important; width:100vw !important; height:100vh !important; height:100dvh !important;
+  max-width:none !important; max-height:none !important; min-width:0 !important; min-height:0 !important;
+  margin:0 !important; padding:max(8px,env(safe-area-inset-top)) max(8px,env(safe-area-inset-right)) max(8px,env(safe-area-inset-bottom)) max(8px,env(safe-area-inset-left)) !important;
+  display:grid !important; place-items:center !important; align-content:center !important;
+  background:#172019 !important; overflow:visible !important; border:0 !important; border-radius:0 !important;
+}
+#play-board-focus:fullscreen .board-frame,
+body.chess-play-board-fullscreen #play-board-focus .board-frame,
+#battle-board-focus:fullscreen .board-frame,
+body.chess-battle-board-fullscreen #battle-board-focus .board-frame {
+  width:min(100%,calc(100dvh - 24px),calc(100vw - 24px)) !important;
+  height:auto !important; max-width:none !important; max-height:100% !important;
+  margin:0 !important; padding:clamp(4px,1vmin,9px) !important;
+  aspect-ratio:1 / 1 !important; box-sizing:border-box !important;
+  background:#8e927e !important; border:1px solid #8e927e !important;
+  box-shadow:0 12px 48px #0007 !important;
+}
+#play-board-focus:fullscreen .chess-board,
+body.chess-play-board-fullscreen #play-board-focus .chess-board,
+#battle-board-focus:fullscreen .chess-board,
+body.chess-battle-board-fullscreen #battle-board-focus .chess-board {
+  display:grid !important; grid-template-columns:repeat(8,minmax(0,1fr)) !important;
+  grid-template-rows:repeat(8,minmax(0,1fr)) !important;
+  width:100% !important; height:100% !important; max-height:100% !important; aspect-ratio:1 / 1 !important;
+}
+#play-board-focus:fullscreen .square .piece,
+body.chess-play-board-fullscreen #play-board-focus .square .piece,
+#battle-board-focus:fullscreen .square .piece,
+body.chess-battle-board-fullscreen #battle-board-focus .square .piece {
+  display:block !important; font-family:"Segoe UI Symbol","Noto Sans Symbols 2","DejaVu Sans",serif !important;
+  font-size:clamp(30px,8vmin,100px) !important; font-weight:400 !important;
+  line-height:1 !important; font-variant-emoji:text; text-rendering:geometricPrecision;
+  transform:none;
+}
+#play-board-focus:fullscreen .board-focus-exit,
+body.chess-play-board-fullscreen #play-board-focus .board-focus-exit,
+#battle-board-focus:fullscreen .board-focus-exit,
+body.chess-battle-board-fullscreen #battle-board-focus .board-focus-exit {
+  display:grid !important; position:fixed !important; z-index:2147483001 !important;
+  top:max(10px,env(safe-area-inset-top)) !important; right:max(10px,env(safe-area-inset-right)) !important;
+  width:34px !important; height:34px !important; padding:0 !important; place-items:center !important;
+  border:1px solid #ffffff55 !important; border-radius:50% !important;
+  background:#172019bb !important; color:#fff !important; font:400 23px/1 Arial,sans-serif !important;
+  cursor:pointer !important; opacity:.72;
+}
+#play-board-focus .board-focus-exit,
+#battle-board-focus .board-focus-exit {display:none}
+#play-board-focus:fullscreen .board-focus-promotion,
+#battle-board-focus:fullscreen .board-focus-promotion {
+  position:fixed !important; z-index:2147483001 !important; left:50% !important; bottom:max(14px,env(safe-area-inset-bottom)) !important;
+  transform:translateX(-50%) !important; width:max-content !important; max-width:calc(100vw - 24px) !important;
+  padding:8px !important; background:#f4f0e6 !important; color:#273027 !important;
+  border:1px solid #c9c0ae !important; box-shadow:0 4px 18px #0005 !important;
+}
+@media (orientation:landscape) {
+  #play-board-focus:fullscreen .board-frame,
+  #battle-board-focus:fullscreen .board-frame {width:min(100%,calc(100dvh - 20px)) !important}
+}
+@media (orientation:portrait) {
+  #play-board-focus:fullscreen .board-frame,
+  #battle-board-focus:fullscreen .board-frame {width:min(100%,calc(100vw - 20px),calc(100dvh - 24px)) !important}
+}

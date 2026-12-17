@@ -64,6 +64,11 @@ const botTimer=context.pendingTimers.pop();assert.equal(typeof botTimer,'functio
 assert.match(get('#view-root').innerHTML,/2 HALF-MOVES/,'bot completes a reply');
 function clickAction(action){const target={closest(sel){if(sel==='[data-board]'||sel==='[data-view]'||sel==='[data-lesson]'||sel==='[data-opening]'||sel==='[data-mode]'||sel==='[data-quiz-option]'||sel==='[data-promotion]')return null;if(sel==='[data-action]')return{dataset:{action}};return null;}};get('#view-root').listeners.click[0]({target});}
 clickAction('undo');assert.match(get('#view-root').innerHTML,/0 MOVES/,'undo restores the previous position');
+clickAction('fullscreen');await Promise.resolve();
+assert.equal(document.fullscreenElement,get('#play-board-focus'),'regular Play fullscreen targets only the board');
+assert.match(document.fullscreenElement.innerHTML,/data-board="play"/,'board-only Play fullscreen renders the complete chessboard');
+clickAction('exit-board-fullscreen');await Promise.resolve();
+assert.equal(document.fullscreenElement,null,'regular Play exits board-only fullscreen cleanly');
 // Solve the mate-in-one puzzle through the same delegated board controls.
 clickAction('start-puzzles');clickBoard('puzzle','g6');clickBoard('puzzle','g7');
 assert.match(get('#view-root').innerHTML,/Puzzle solved/,'puzzle solution is accepted');
@@ -81,8 +86,9 @@ assert.match(get('#view-root').innerHTML,/Ruy López/,'expanded opening library 
 clickView('settings');
 assert.match(get('#view-root').innerHTML,/Auto-detect provider/,'AI provider auto-detect option renders');
 assert.match(get('#view-root').innerHTML,/pref-move-animation/,'piece animation speed can be customized in settings');
-assert.match(get('#view-root').innerHTML,/Slow · 1.6 seconds/,'slow piece travel is the default animation option');
-assert.match(get('#view-root').innerHTML,/Very slow · 2.2 seconds/,'an extra-slow move option is also available');
+assert.match(get('#view-root').innerHTML,/Normal · 0.26 seconds \(default\)/,'quick normal-speed move travel is the default animation option');
+assert.match(source,/normal: 260/,'default chess piece animation lasts about a quarter second');
+assert.match(get('#view-root').innerHTML,/Very slow · 0.7 seconds/,'the slowest move option is capped below one second');
 assert.match(get('#view-root').innerHTML,/Remember this API key on this device/,'explicit key persistence setting renders');
 assert.match(get('#view-root').innerHTML,/sent to the ChessForge server over HTTPS/,'AI key disclosure accurately describes the hosted proxy path');
 clickView('online');
@@ -140,7 +146,8 @@ clickAction('start-configured');
 clickBoard('play','e2');clickBoard('play','e4');
 assert.match(get('#view-root').innerHTML,/Player 2 to move/,'friend mode hands the turn to Player 2');
 assert.match(get('#view-root').innerHTML,/data-sq="h1"/,'the full board still renders all 64 squares');
-assert.match(get('#view-root').innerHTML,/Fullscreen/,'play screen includes a fullscreen control');
+assert.match(get('#view-root').innerHTML,/Board only/,'play screen offers board-only fullscreen');
+assert.match(source,/id=\"play-board-focus\"/,'Play board has a stable fullscreen target');
 console.log('App smoke tests passed: all pages, lessons, AI tutor, local play, battle and fullscreen, plus live spectator gallery, private room visibility control, tournament cards, pairings, and quick-reaction chat.');
 
 // Friend battles are a separate, rated, no-hints mode with real Elo updates.
@@ -166,17 +173,17 @@ assert.doesNotMatch(get('#view-root').innerHTML,/move-dot|capture-ring|hint-to|h
 clickAction('battle-fullscreen');
 await Promise.resolve();
 const retainedFullscreenStage=document.fullscreenElement;
-assert.equal(retainedFullscreenStage,get('#battle-stage'),'fullscreen is requested on the actual battle stage, not the entire document');
-assert.ok(document.body.classes.has('chess-battle-fullscreen'),'fullscreen event applies the clean battle arena class');
+assert.equal(retainedFullscreenStage,get('#battle-board-focus'),'friend battle fullscreen targets the board itself');
+assert.ok(document.body.classes.has('chess-battle-board-fullscreen'),'board-only fullscreen applies its responsive board class');
 // A legal move re-renders the board. The Fullscreen element itself must stay mounted.
 clickBoard('battle','e2');clickBoard('battle','e4');
 assert.equal(document.fullscreenElement,retainedFullscreenStage,'playing a move does not eject the match from fullscreen');
-assert.match(retainedFullscreenStage.innerHTML,/Jordan to move/,'fullscreen stage updates to the next player in place');
-assert.match(retainedFullscreenStage.innerHTML,/data-sq="h1"/,'fullscreen stage re-renders the rotated board in place');
-clickAction('battle-exit-fullscreen');
+assert.match(retainedFullscreenStage.innerHTML,/data-sq="h1"/,'fullscreen board re-renders all squares in place after a move');
+assert.match(retainedFullscreenStage.innerHTML,/board-focus-exit/,'fullscreen board retains its exit control after a move');
+clickAction('exit-board-fullscreen');
 await Promise.resolve();
 assert.equal(document.fullscreenElement,null,'dedicated exit control leaves fullscreen');
-assert.ok(!document.body.classes.has('chess-battle-fullscreen'),'leaving fullscreen restores the normal app shell');
+assert.ok(!document.body.classes.has('chess-battle-board-fullscreen'),'leaving board fullscreen clears its responsive board class');
 // Synchronize the mock DOM after exiting; in a browser the retained node remains in the view root.
 clickAction('battle-toggle-rotation');clickAction('battle-toggle-rotation');
 const boardFirstSquare=()=>get('#view-root').innerHTML.match(/data-board="battle" data-sq="([a-h][1-8])"/)?.[1];

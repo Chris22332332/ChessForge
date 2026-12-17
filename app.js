@@ -382,7 +382,7 @@ function recordBattleResult(result) {
 
 const SETTINGS_STORAGE_KEY = 'chessforge.preferences.v2';
 const AI_KEY_STORAGE_KEY = 'chessforge.ai-key.v2';
-const DEFAULT_SETTINGS = { learningLevel:'beginner', learnerStyle:'friendly', learnerAudience:'general', theme:'paper', boardTheme:'classic', showCoordinates:true, showMoveHints:true, moveAnimation:'slow', aiProvider:'auto', aiBaseUrl:'', aiModel:'', persistAIKey:false, personalizeTutor:true };
+const DEFAULT_SETTINGS = { learningLevel:'beginner', learnerStyle:'friendly', learnerAudience:'general', theme:'paper', boardTheme:'classic', showCoordinates:true, showMoveHints:true, moveAnimation:'normal', aiProvider:'auto', aiBaseUrl:'', aiModel:'', persistAIKey:false, personalizeTutor:true };
 function loadSettings() {
   try { return { ...DEFAULT_SETTINGS, ...(JSON.parse(localStorage.getItem(SETTINGS_STORAGE_KEY)) || {}) }; }
   catch { return { ...DEFAULT_SETTINGS }; }
@@ -612,9 +612,9 @@ let pendingMoveAnimation = null;
 let activeMoveAnimation = null;
 let moveAnimationSequence = 0;
 
-const MOVE_ANIMATION_MS = { verySlow: 2200, slow: 1600, normal: 1000, quick: 600, off: 0 };
+const MOVE_ANIMATION_MS = { verySlow: 700, slow: 420, normal: 260, quick: 160, off: 0 };
 function moveAnimationDuration() {
-  const configured = MOVE_ANIMATION_MS[appSettings.moveAnimation] ?? MOVE_ANIMATION_MS.slow;
+  const configured = MOVE_ANIMATION_MS[appSettings.moveAnimation] ?? MOVE_ANIMATION_MS.normal;
   try { if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return 0; } catch {}
   return configured;
 }
@@ -688,12 +688,12 @@ function runPendingMoveAnimation() {
     host.appendChild(overlay);
     target.style.visibility = 'hidden';
     let animation = null;
-    const finalTransform = `translate(-50%,-50%) translate(${endX-startX}px,${endY-startY}px) scale(1.025)`;
+    const finalTransform = `translate(-50%,-50%) translate(${endX-startX}px,${endY-startY}px)`;
     if (typeof overlay.animate === 'function') {
       animation = overlay.animate([
         { transform:'translate(-50%,-50%) translate(0,0) scale(1)' },
         { transform:finalTransform }
-      ], { duration:pending.duration, easing:'linear', fill:'forwards' });
+      ], { duration:pending.duration, easing:'cubic-bezier(.2,.72,.26,1)', fill:'both' });
     } else {
       overlay.style.transition = `transform ${pending.duration}ms linear`;
       const beginFallback = () => { overlay.style.transform = finalTransform; };
@@ -774,6 +774,19 @@ function render() {
   updateHeader();
   // Never replace the element currently in the Fullscreen top layer. Doing so exits
   // browser fullscreen on the next chess move. Update only its contents instead.
+  const activePlayBoard = document.fullscreenElement && document.fullscreenElement === $('#play-board-focus') && page === 'play';
+  if (activePlayBoard) {
+    document.fullscreenElement.innerHTML = renderPlayBoardFocusInner();
+    runPendingMoveAnimation();
+    return;
+  }
+  const activeBattleBoard = document.fullscreenElement && document.fullscreenElement === $('#battle-board-focus')
+    && page === 'battles' && game.mode === 'battle' && game.started;
+  if (activeBattleBoard) {
+    document.fullscreenElement.innerHTML = renderBattleBoardFocusInner();
+    runPendingMoveAnimation();
+    return;
+  }
   const activeOnlineStage = document.fullscreenElement && document.fullscreenElement === $('#online-stage') && page === 'online';
   if (activeOnlineStage) {
     const stageMarkup = renderOnlinePage();
@@ -872,6 +885,12 @@ function renderDashboard() {
     </section>`;
 }
 
+function renderPlayBoardFocusInner() {
+  const pos = currentPosition();
+  const promotion = game.pendingPromotion ? `<div class="promotion-row board-focus-promotion"><strong>Choose promotion:</strong>${['q','r','b','n'].map(p=>`<button class="btn btn-soft btn-small" data-promotion="${p}">${PIECE_GLYPHS[p.toUpperCase()]} ${({q:'Queen',r:'Rook',b:'Bishop',n:'Knight'})[p]}</button>`).join('')}</div>` : '';
+  return `${renderBoard(pos,{id:'play',orientation:game.orientation,selected:game.selected,hint:game.hint,interactive:!game.moveAnimating})}${promotion}<button class="board-focus-exit" data-action="exit-board-fullscreen" aria-label="Exit board fullscreen" title="Exit fullscreen">×</button>`;
+}
+
 function renderPlay() {
   const pos = currentPosition(), status = getGameStatus(game.history), isBot = game.mode === 'bot';
   const botTurn = isBot && !game.completed && pos.turn !== game.humanColor;
@@ -902,7 +921,7 @@ function renderPlay() {
   const turnSubline = game.completed ? (status.detail || game.resultTitle) : moveInProgress ? `Showing ${displayedMoverColor.toLowerCase()} ${lastGameMove.san} · Next: ${activePlayerName} after animation` : isBot ? `${botTurn ? 'Wait for the reply' : `You are playing ${activeColorName}`} · Move ${pos.fullmove}` : `${game.autoFlip ? `Board facing ${activePlayerName}. Pass the computer over.` : `Pass the computer to ${activePlayerName}.`} · Move ${pos.fullmove}`;
   const lastMoveText = lastGameMove ? `${lastMoveBy} played ${lastGameMove.san}` : 'Starting position · White moves first';
   const coach = game.completed ? 'Game finished. Review the move list or open the analysis board to study the position.' : game.moves.length ? `Last move: ${game.moves[game.moves.length-1].san}. Before you reply, check whether the move created a threat or left something undefended.` : 'Before every move, ask: what is attacked, what is defended, and what could my opponent do next?';
-  const full = Boolean(document.fullscreenElement);
+  const full = document.fullscreenElement === $('#play-board-focus');
   const localTurnName = pos.turn === 1 ? whiteName : blackName;
   return `
     <section class="play-page" id="play-stage">
@@ -911,15 +930,14 @@ function renderPlay() {
         <div class="setup-inline">
           ${isBot ? `<span class="tiny-label">BOT LEVEL</span><select class="select-control" id="bot-level" aria-label="Bot strength">${BOT_LEVELS.map(b=>`<option value="${b.elo}" ${b.elo===game.botElo?'selected':''}>${b.elo} · ${b.name}</option>`).join('')}</select><select class="select-control" id="human-color" aria-label="Your color"><option value="1" ${game.humanColor===1?'selected':''}>Play White</option><option value="-1" ${game.humanColor===-1?'selected':''}>Play Black</option></select>` : `<label class="player-name-field"><span class="tiny-label">WHITE</span><input class="text-control" id="white-player-name" type="text" maxlength="22" value="${esc(game.whiteName)}" aria-label="White player name"></label><label class="player-name-field"><span class="tiny-label">BLACK</span><input class="text-control" id="black-player-name" type="text" maxlength="22" value="${esc(game.blackName)}" aria-label="Black player name"></label><label class="flip-setting"><input id="auto-flip" type="checkbox" ${game.autoFlip?'checked':''}><span>Turn board for each player</span></label>`}
           <button class="btn btn-dark btn-small" data-action="start-configured">New game</button>
-          <button class="btn btn-outline btn-small fullscreen-trigger" data-action="fullscreen" aria-label="${full?'Exit':'Enter'} fullscreen">${full?'↙ Exit fullscreen':'⛶ Fullscreen'}</button>
+          <button class="btn btn-outline btn-small fullscreen-trigger" data-action="fullscreen" aria-label="${full?'Exit':'Enter'} fullscreen">${full?'↙ Exit board':'⛶ Board only'}</button>
         </div>
       </div>
       <div class="game-turn-banner ${pos.turn===1?'white-turn':'black-turn'} ${status.check?'is-check':''} ${game.moveAnimating?'is-animating':''}" aria-live="polite"><div class="game-turn-primary"><span class="turn-kicker">${game.completed?'GAME RESULT':'CURRENT TURN'}</span><strong>${esc(turnHeadline)}</strong><small>${esc(turnSubline)}${status.check&&!game.completed?' · CHECK — respond to the attack':''}${game.moveAnimating?' · Showing the last move…':''}</small></div><div class="game-turn-last"><span>LAST MOVE</span><strong>${esc(lastMoveText)}</strong></div><div class="game-turn-number"><span>MOVE</span><b>${pos.fullmove}</b><small>${displayedMoverColor.toUpperCase()}</small></div></div>
       <div class="game-layout">
         <section class="card board-card">
           <div class="board-topline"><div class="player-line"><span class="avatar ${topSide===-1?'bot':''}">${topMark}</span><div><strong>${esc(topName)}</strong><small>${topSide===1?'White pieces':'Black pieces'}</small></div><span class="player-elo">${topElo==='—'?'':topElo}</span></div><span class="pill ${game.completed?'':'green'}">${game.completed?'FINAL':game.botThinking?'THINKING':'LIVE GAME'}</span></div>
-          ${renderBoard(pos,{id:'play',orientation:game.orientation,selected:game.selected,hint:game.hint,interactive:!game.moveAnimating})}
-          ${game.pendingPromotion?`<div class="promotion-row"><strong>Choose promotion:</strong>${['q','r','b','n'].map(p=>`<button class="btn btn-soft btn-small" data-promotion="${p}">${PIECE_GLYPHS[p.toUpperCase()]} ${({q:'Queen',r:'Rook',b:'Bishop',n:'Knight'})[p]}</button>`).join('')}</div>`:''}
+          <div id="play-board-focus" class="play-board-focus">${renderPlayBoardFocusInner()}</div>
           <div class="board-bottomline"><div class="board-status"><span class="status-dot ${botTurn?'thinking':''}"></span><span>${esc(gameMessage)}</span></div><span>${isBot?'LOCAL BOT':game.autoFlip?'PASS & PLAY · AUTO-FLIP':'PASS & PLAY'}</span></div>
           <div class="board-topline board-bottom-player"><div class="player-line"><span class="avatar">${bottomMark}</span><div><strong>${esc(bottomName)}</strong><small>${topSide===1?'Black pieces':'White pieces'}</small></div><span class="player-elo">${bottomElo==='—'?'':bottomElo}</span></div><span class="tiny-label">${game.history.length-1} HALF-MOVES</span></div>
           ${game.completed?`<div class="result-banner" style="margin-top:12px"><strong>${esc(game.resultTitle)}</strong><p>${esc(game.resultTitle==='Resigned'?'The game ended by resignation.':status.detail||'Game complete.')} ${isBot?'Your practice rating has been updated.':''}</p></div>`:''}
@@ -966,6 +984,12 @@ function renderBattles() {
     </section>`;
 }
 
+function renderBattleBoardFocusInner() {
+  const pos = currentPosition();
+  const promotion = game.pendingPromotion ? `<div class="promotion-row battle-promotion board-focus-promotion"><strong>Promote pawn:</strong>${['q','r','b','n'].map(p=>`<button class="btn btn-soft btn-small" data-promotion="${p}">${PIECE_GLYPHS[p.toUpperCase()]} ${({q:'Queen',r:'Rook',b:'Bishop',n:'Knight'})[p]}</button>`).join('')}</div>` : '';
+  return `${renderBoard(pos,{id:'battle',orientation:game.orientation,selected:game.selected,hint:null,interactive:!game.moveAnimating,showMoveHints:false,extraClass:'battle-board-frame'})}${promotion}<button class="board-focus-exit" data-action="exit-board-fullscreen" aria-label="Exit board fullscreen" title="Exit fullscreen">×</button>`;
+}
+
 function renderBattleGame() {
   const pos = currentPosition(), status = getGameStatus(game.history);
   const whiteRecord = battlePlayer(game.whiteName), blackRecord = battlePlayer(game.blackName);
@@ -996,10 +1020,10 @@ function renderBattleGame() {
   const resultMessage = game.completed ? (game.result==='1/2-1/2'?'Draw':`${game.result==='1-0'?game.whiteName:game.blackName} wins`) : `${turnName} to move`;
   return `
     <section id="battle-stage" class="battle-stage" aria-label="Chess friend battle" tabindex="-1">
-      <div class="battle-toolbar"><div class="battle-wordmark"><span>♞</span><div><strong>CHESSFORGE</strong><small>FRIEND BATTLE</small></div></div><div class="battle-toolbar-right"><span class="battle-match-type">${game.rated?'RATED ELO MATCH':'CASUAL MATCH'} · NO HINTS</span><button class="btn btn-outline btn-small battle-rotation-toggle" data-action="battle-toggle-rotation" aria-pressed="${game.autoFlip?'true':'false'}">${game.autoFlip?'↻ Rotate each turn · ON':'↻ Rotate each turn · OFF'}</button><button class="btn btn-outline btn-small battle-fullscreen-trigger" data-action="battle-fullscreen" aria-label="Enter fullscreen">⛶ Fullscreen</button><button class="btn btn-outline btn-small battle-exit-fullscreen" data-action="battle-exit-fullscreen" aria-label="Exit fullscreen">Exit fullscreen ✕</button><button class="btn btn-ghost btn-small" data-action="battle-back">Leave match</button></div></div>
+      <div class="battle-toolbar"><div class="battle-wordmark"><span>♞</span><div><strong>CHESSFORGE</strong><small>FRIEND BATTLE</small></div></div><div class="battle-toolbar-right"><span class="battle-match-type">${game.rated?'RATED ELO MATCH':'CASUAL MATCH'} · NO HINTS</span><button class="btn btn-outline btn-small battle-rotation-toggle" data-action="battle-toggle-rotation" aria-pressed="${game.autoFlip?'true':'false'}">${game.autoFlip?'↻ Rotate each turn · ON':'↻ Rotate each turn · OFF'}</button><button class="btn btn-outline btn-small battle-fullscreen-trigger" data-action="battle-fullscreen" aria-label="Enter board-only fullscreen">⛶ Board only</button><button class="btn btn-outline btn-small battle-exit-fullscreen" data-action="battle-exit-fullscreen" aria-label="Exit fullscreen">Exit fullscreen ✕</button><button class="btn btn-ghost btn-small" data-action="battle-back">Leave match</button></div></div>
       <div class="battle-main">
         ${topStrip}
-        <div class="battle-board-zone">${renderBoard(pos,{id:'battle',orientation:game.orientation,selected:game.selected,hint:null,interactive:!game.moveAnimating,showMoveHints:false,extraClass:'battle-board-frame'})}${game.pendingPromotion?`<div class="promotion-row battle-promotion"><strong>Promote pawn:</strong>${['q','r','b','n'].map(p=>`<button class="btn btn-soft btn-small" data-promotion="${p}">${PIECE_GLYPHS[p.toUpperCase()]} ${({q:'Queen',r:'Rook',b:'Bishop',n:'Knight'})[p]}</button>`).join('')}</div>`:''}</div>
+        <div id="battle-board-focus" class="battle-board-zone">${renderBattleBoardFocusInner()}</div>
         ${bottomStrip}
         <div class="battle-turn-line ${displayedTurnSide===1?'white-turn':'black-turn'} ${status.check?'is-check':''} ${game.moveAnimating?'is-animating':''}" aria-live="polite"><div class="battle-turn-primary"><span class="battle-turn-kicker">${game.completed?'MATCH RESULT':moveInProgress?'MOVE IN PROGRESS':'NOW MOVING'}</span><strong>${esc(game.completed?resultMessage:moveInProgress?`${displayedTurnName} is moving`:`${turnName} to move`)}</strong><small>${game.completed?'Game complete':moveInProgress?`${displayedTurnColor} · Move ${pos.fullmove} · Passing turn to ${turnName}`:`${turnColor} · Move ${pos.fullmove}${status.check?' · CHECK — respond to the attack':''}`}</small></div><div class="battle-turn-last"><span>LAST MOVE</span><b>${esc(lastBattleText)}</b></div></div>
         <div class="battle-compact-moves">${battleMovePairs.length?battleMovePairs.slice(-8).join(''):'<span class="battle-opening-note">Move 1 · White makes the first move. Black replies after White.</span>'}</div>
@@ -1342,7 +1366,7 @@ function renderSettings() {
         <section class="card settings-card"><div class="settings-section-head"><div><span class="tiny-label">APPEARANCE & BOARD</span><h3>Make the board comfortable to use.</h3><p>Choose a restrained board and page style. The changes apply immediately after saving.</p></div><span class="settings-index">02</span></div>
           <div class="settings-fields two-col"><label>Page appearance<select id="pref-theme" class="select-control"><option value="paper" ${appSettings.theme==='paper'?'selected':''}>Club paper</option><option value="dark" ${appSettings.theme==='dark'?'selected':''}>Night room</option></select></label>
           <label>Board colors<select id="pref-board" class="select-control"><option value="classic" ${appSettings.boardTheme==='classic'?'selected':''}>Classic walnut</option><option value="green" ${appSettings.boardTheme==='green'?'selected':''}>Tournament green</option><option value="slate" ${appSettings.boardTheme==='slate'?'selected':''}>Slate and ivory</option></select></label>
-           <label>Piece move animation<select id="pref-move-animation" class="select-control"><option value="verySlow" ${appSettings.moveAnimation==='verySlow'?'selected':''}>Very slow · 2.2 seconds</option><option value="slow" ${(appSettings.moveAnimation||'slow')==='slow'?'selected':''}>Slow · 1.6 seconds</option><option value="normal" ${appSettings.moveAnimation==='normal'?'selected':''}>Normal · 1 second</option><option value="quick" ${appSettings.moveAnimation==='quick'?'selected':''}>Quick · 0.6 seconds</option><option value="off" ${appSettings.moveAnimation==='off'?'selected':''}>Off · instant moves</option></select><small>Pieces glide to their destination before the turn changes. Choose a slower speed if you want more time to follow each move.</small></label></div>
+           <label>Piece move animation<select id="pref-move-animation" class="select-control"><option value="verySlow" ${appSettings.moveAnimation==='verySlow'?'selected':''}>Very slow · 0.7 seconds</option><option value="slow" ${appSettings.moveAnimation==='slow'?'selected':''}>Slow · 0.42 seconds</option><option value="normal" ${(appSettings.moveAnimation||'normal')==='normal'?'selected':''}>Normal · 0.26 seconds (default)</option><option value="quick" ${appSettings.moveAnimation==='quick'?'selected':''}>Quick · 0.16 seconds</option><option value="off" ${appSettings.moveAnimation==='off'?'selected':''}>Off · instant moves</option></select><small>Pieces glide to their destination before the turn changes. Moves are short by default. Choose a slower speed only when you want a longer visual glide.</small></label></div>
           <div class="settings-toggles"><label class="setting-toggle"><input type="checkbox" id="pref-coordinates" ${appSettings.showCoordinates?'checked':''}><span><b>Show board coordinates</b><small>Display a–h and 1–8 around the board.</small></span></label><label class="setting-toggle"><input type="checkbox" id="pref-hints" ${appSettings.showMoveHints?'checked':''}><span><b>Show legal-move destinations</b><small>Highlight where a selected piece can move.</small></span></label></div>
         </section>
         <section class="card settings-card ai-settings-card"><div class="settings-section-head"><div><span class="tiny-label">YOUR AI PROVIDER</span><h3>Connect an AI chess tutor.</h3><p>Use your own API key. ChessForge does not provide or pay for AI usage.</p></div><span class="settings-index">03</span></div>
@@ -1583,7 +1607,7 @@ function resignGame() {
 }
 
 async function toggleBattleFullscreen() {
-  const stage = $('#battle-stage');
+  const stage = $('#battle-board-focus');
   try {
     if (document.fullscreenElement === stage) {
       await document.exitFullscreen();
@@ -1617,13 +1641,19 @@ async function copyText(text) {
 }
 
 async function togglePlayFullscreen() {
-  if (!$('#play-stage')) return;
+  const board = $('#play-board-focus');
+  if (!board) return;
   try {
-    if (document.fullscreenElement) await document.exitFullscreen();
-    else if (document.documentElement?.requestFullscreen) await document.documentElement.requestFullscreen();
-    else toast('Fullscreen is not supported by this browser.');
+    if (document.fullscreenElement === board) await document.exitFullscreen();
+    else {
+      if (document.fullscreenElement) await document.exitFullscreen();
+      if (board.requestFullscreen) {
+        try { await board.requestFullscreen({ navigationUI: 'hide' }); }
+        catch { await board.requestFullscreen(); }
+      } else toast('Fullscreen is not supported by this browser.');
+    }
   } catch (error) {
-    toast('Could not enter fullscreen. Try your browser fullscreen key (F11).');
+    toast('Could not enter board fullscreen. Try your browser fullscreen key (F11).');
   }
 }
 
@@ -1657,6 +1687,7 @@ function handleAction(action, el) {
     case 'start-local': startNewGame('local',game.botElo,game.humanColor,{whiteName:game.whiteName,blackName:game.blackName,autoFlip:true}); break;
     case 'start-battle': startBattle($('#battle-white-name')?.value||battleSetup.whiteName,$('#battle-black-name')?.value||battleSetup.blackName,$('#battle-rated')?.checked ?? battleSetup.rated,$('#battle-rotate')?.checked ?? battleSetup.rotateBoard); break;
     case 'battle-fullscreen': toggleBattleFullscreen(); break;
+    case 'exit-board-fullscreen': if(document.fullscreenElement)document.exitFullscreen().catch(()=>{}); break;
     case 'battle-toggle-rotation': game.autoFlip=!game.autoFlip; battleSetup.rotateBoard=game.autoFlip; game.orientation=game.autoFlip?(currentPosition().turn===1?1:-1):1; render(); break;
     case 'battle-exit-fullscreen': if(document.fullscreenElement)document.exitFullscreen().catch(()=>{}); else document.body?.classList?.remove('chess-battle-fullscreen'); break;
     case 'battle-back': leaveBattle(); break;
@@ -1713,7 +1744,16 @@ function onClick(e) {
   const action=e.target.closest('[data-action]');if(action){handleAction(action.dataset.action,action);return;}
 }
 
-document.addEventListener('fullscreenchange',()=>{const battleStage=$('#battle-stage');const battleActive=document.fullscreenElement===battleStage && page==='battles' && game.mode==='battle';const playActive=Boolean(document.fullscreenElement) && page==='play';document.body.classList.toggle('chess-fullscreen',playActive);document.body.classList.toggle('chess-battle-fullscreen',battleActive);const enter=$('[data-action="battle-fullscreen"]');if(enter){enter.hidden=battleActive;enter.setAttribute('aria-hidden',battleActive?'true':'false');}const exit=$('[data-action="battle-exit-fullscreen"]');if(exit){exit.hidden=!battleActive;exit.setAttribute('aria-hidden',battleActive?'false':'true');}const playButton=$('.fullscreen-trigger');if(playButton){playButton.textContent=playActive?'↙ Exit fullscreen':'⛶ Fullscreen';playButton.setAttribute('aria-label',playActive?'Exit fullscreen':'Enter fullscreen');}});
+document.addEventListener('fullscreenchange',()=>{
+  const battleActive=document.fullscreenElement===$('#battle-board-focus') && page==='battles' && game.mode==='battle';
+  const playActive=document.fullscreenElement===$('#play-board-focus') && page==='play';
+  document.body.classList.toggle('chess-play-board-fullscreen',playActive);
+  document.body.classList.toggle('chess-battle-board-fullscreen',battleActive);
+  const battleButton=$('[data-action="battle-fullscreen"]');
+  if(battleButton){battleButton.hidden=battleActive;battleButton.setAttribute('aria-hidden',battleActive?'true':'false');}
+  const playButton=$('.fullscreen-trigger');
+  if(playButton){playButton.textContent=playActive?'↙ Exit board':'⛶ Board only';playButton.setAttribute('aria-label',playActive?'Exit board fullscreen':'Enter board-only fullscreen');}
+});
 
 viewRoot.addEventListener('click',onClick);
 modalLayer.addEventListener('click',onClick);
