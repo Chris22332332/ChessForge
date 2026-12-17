@@ -312,6 +312,22 @@ try {
   assert.equal(aliceWin.ratingChange.white.change, 16, 'rated win applies the expected Elo change to White');
   assert.equal(bobLoss.ratingChange.black.change, -16, 'rated loss applies the equal opposite Elo change to Black');
 
+  testStage = 'private player game-history endpoint';
+  const noHistoryIdentity = await fetch(`${base}/api/online/my-games`, { cache:'no-store' });
+  assert.equal(noHistoryIdentity.status,401,'private game history refuses requests without an authenticated player identity');
+  const aliceHistoryResponse = await fetch(`${base}/api/online/my-games`, { cache:'no-store', headers:{'X-ChessForge-Guest-Id':alice.id,'X-ChessForge-Guest-Token':alice.token} });
+  assert.equal(aliceHistoryResponse.status,200,'a guest with the signed identity token can read their own game history');
+  const aliceHistory = await aliceHistoryResponse.json();
+  const aliceBobGame = aliceHistory.matches.find(match => match.white === 'Alice' && match.black === 'Bob');
+  assert.ok(aliceBobGame,'the history contains the authenticated player\'s rated game');
+  assert.equal(aliceBobGame.myRatingChange,16,'personal history includes the player\'s own Elo change');
+  assert.ok(aliceBobGame.moves.some(move => move.san === 'e4'),'personal history includes the saved SAN move sequence');
+  const bobHistoryResponse = await fetch(`${base}/api/online/my-games`, { cache:'no-store', headers:{'X-ChessForge-Guest-Id':bob.id,'X-ChessForge-Guest-Token':bob.token} });
+  const bobHistory = await bobHistoryResponse.json();
+  assert.ok(bobHistory.matches.some(match => match.white === 'Alice' && match.black === 'Bob' && match.myRatingChange === -16),'the opponent sees the same game with only their own rating change');
+  const forgedHistoryResponse = await fetch(`${base}/api/online/my-games`, { cache:'no-store', headers:{'X-ChessForge-Guest-Id':alice.id,'X-ChessForge-Guest-Token':'invalid-guest-token'} });
+  assert.equal(forgedHistoryResponse.status,401,'an invalid guest token cannot access another player\'s game history');
+
   testStage = 'quick matchmaking';
   // Separate clients enter the same queue and are paired on the server.
   const carol = new Client('client-carol-001', 'Carol');

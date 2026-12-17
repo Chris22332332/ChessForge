@@ -907,7 +907,7 @@ export async function attachOnlineMultiplayer(server, options = {}) {
         const limit = Math.max(1, Math.min(100, Number(url.searchParams.get('limit')) || 25));
         const board = [...players.values()].filter(p => p.games > 0).sort((a, b) => b.rating - a.rating || b.wins - a.wins || a.name.localeCompare(b.name)).slice(0, limit).map((p, i) => ({ rank: i + 1, id: p.id, name: p.name, rating: p.rating, games: p.games, wins: p.wins, draws: p.draws, losses: p.losses }));
         res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
-        const matches = serviceStore.matches.slice(0, 20).map(({ whiteId, blackId, moves, ...match }) => match);
+        const matches = serviceStore.matches.filter(match => match.rated).slice(0, 20).map(({ whiteId, blackId, moves, ...match }) => match);
         res.end(JSON.stringify({ leaderboard: board, matches })); return true;
       }
       return false;

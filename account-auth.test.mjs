@@ -59,12 +59,15 @@ try {
 
   const unauthProgress = await request('/api/account/progress',{method:'PUT',body:{progress:{stats:{xp:900}}}});
   assert.equal(unauthProgress.response.status,401,'progress must require a session');
-  const saved = await request('/api/account/progress',{method:'PUT',cookie,body:{progress:{stats:{rating:888,xp:120,lessons:['pieces','opening'],dayCounts:{'2026-12-16':2}},battleData:{players:{one:{name:'Player One',rating:1300,games:4}},matches:[]},settings:{theme:'paper',showCoordinates:true},apiKey:'must-not-save'}}});
+  const saved = await request('/api/account/progress',{method:'PUT',cookie,body:{progress:{stats:{rating:888,xp:120,lessons:['pieces','opening'],dayCounts:{'2026-12-16':2},matchHistory:[{id:'sample-game-01',date:'2026-12-16T12:00:00.000Z',mode:'bot',rated:true,white:'You',black:'Club Bot',result:'1-0',playerColor:'white',playerRatingBefore:800,playerRatingAfter:824,moves:['e4','e5','Nf3'],finalFen:'start'}]},battleData:{players:{one:{name:'Player One',rating:1300,games:4}},matches:[]},settings:{theme:'paper',showCoordinates:true,personalizeTutor:true},apiKey:'must-not-save'}}});
   assert.equal(saved.response.status,200);
   const loaded = await request('/api/account/progress',{cookie});
   assert.equal(loaded.data.progress.stats.xp,120);
   assert.equal(loaded.data.progress.stats.rating,888);
   assert.equal(loaded.data.progress.settings.theme,'paper');
+  assert.equal(loaded.data.progress.settings.personalizeTutor,true,'tutor history-sharing preference survives account sync');
+  assert.equal(loaded.data.progress.stats.matchHistory[0].moves[0],'e4','account sync retains recorded SAN moves');
+  assert.equal(loaded.data.progress.stats.matchHistory[0].playerRatingAfter,824,'account sync retains the local Elo trail');
   assert.equal('apiKey' in loaded.data.progress,false,'arbitrary fields must not be stored');
 
   const wrongPassword = await request('/api/auth/login',{method:'POST',body:{username:'Knight_One',password:'wrong-password'}});

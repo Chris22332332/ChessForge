@@ -287,7 +287,7 @@ function defaultStats() {
 }
 function sanitizeStudyHistory(items) {
   if (!Array.isArray(items)) return [];
-  return items.slice(0,60).filter(item => item && typeof item === 'object').map((item,index) => ({
+  return items.slice(0,30).filter(item => item && typeof item === 'object').map((item,index) => ({
     id: String(item.id || `legacy-${index}`).replace(/[^a-zA-Z0-9_-]/g,'').slice(0,64),
     date: typeof item.date === 'string' ? item.date.slice(0,40) : '',
     mode: ['bot','local','battle'].includes(item.mode) ? item.mode : 'local',
@@ -298,13 +298,13 @@ function sanitizeStudyHistory(items) {
     title: String(item.title || '').replace(/[\u0000-\u001f<>]/g,'').slice(0,80),
     botElo: Math.max(0,Math.min(4000,Number(item.botElo)||0)),
     playerColor: ['white','black'].includes(item.playerColor) ? item.playerColor : '',
-    playerRatingBefore: Number.isFinite(Number(item.playerRatingBefore)) ? Number(item.playerRatingBefore) : null,
-    playerRatingAfter: Number.isFinite(Number(item.playerRatingAfter)) ? Number(item.playerRatingAfter) : null,
-    whiteRatingBefore: Number.isFinite(Number(item.whiteRatingBefore)) ? Number(item.whiteRatingBefore) : null,
-    blackRatingBefore: Number.isFinite(Number(item.blackRatingBefore)) ? Number(item.blackRatingBefore) : null,
-    whiteRatingAfter: Number.isFinite(Number(item.whiteRatingAfter)) ? Number(item.whiteRatingAfter) : null,
-    blackRatingAfter: Number.isFinite(Number(item.blackRatingAfter)) ? Number(item.blackRatingAfter) : null,
-    moves: (Array.isArray(item.moves) ? item.moves : []).slice(0,180).map(move => String(move || '').replace(/[\u0000-\u001f]/g,'').slice(0,16)).filter(Boolean),
+    playerRatingBefore: item.playerRatingBefore !== null && item.playerRatingBefore !== undefined && Number.isFinite(Number(item.playerRatingBefore)) ? Number(item.playerRatingBefore) : null,
+    playerRatingAfter: item.playerRatingAfter !== null && item.playerRatingAfter !== undefined && Number.isFinite(Number(item.playerRatingAfter)) ? Number(item.playerRatingAfter) : null,
+    whiteRatingBefore: item.whiteRatingBefore !== null && item.whiteRatingBefore !== undefined && Number.isFinite(Number(item.whiteRatingBefore)) ? Number(item.whiteRatingBefore) : null,
+    blackRatingBefore: item.blackRatingBefore !== null && item.blackRatingBefore !== undefined && Number.isFinite(Number(item.blackRatingBefore)) ? Number(item.blackRatingBefore) : null,
+    whiteRatingAfter: item.whiteRatingAfter !== null && item.whiteRatingAfter !== undefined && Number.isFinite(Number(item.whiteRatingAfter)) ? Number(item.whiteRatingAfter) : null,
+    blackRatingAfter: item.blackRatingAfter !== null && item.blackRatingAfter !== undefined && Number.isFinite(Number(item.blackRatingAfter)) ? Number(item.blackRatingAfter) : null,
+    moves: (Array.isArray(item.moves) ? item.moves : []).slice(0,120).map(move => String(move || '').replace(/[\u0000-\u001f]/g,'').slice(0,16)).filter(Boolean),
     finalFen: String(item.finalFen || '').slice(0,120)
   }));
 }
@@ -1200,9 +1200,11 @@ function finalizeGame(status) {
 function recordStudyGame(status, ratingBefore, battleChanges = null) {
   const moves=game.moves.slice(0,180).map(move=>String(move.san||'').slice(0,16)).filter(Boolean);
   const playerColor=game.mode==='bot'?(game.humanColor===1?'white':'black'):'';
+  const whiteName=game.mode==='bot'?(playerColor==='white'?'You':currentBot().name):game.whiteName;
+  const blackName=game.mode==='bot'?(playerColor==='black'?'You':currentBot().name):game.blackName;
   stats.matchHistory=sanitizeStudyHistory([{
     id:`local-${Date.now().toString(36)}-${Math.random().toString(36).slice(2,8)}`,date:new Date().toISOString(),mode:game.mode,
-    rated:game.mode==='battle'?Boolean(game.rated):game.mode==='bot',white:game.whiteName,black:game.blackName,result:status.result,title:status.title,
+    rated:game.mode==='battle'?Boolean(game.rated):game.mode==='bot',white:whiteName,black:blackName,result:status.result,title:status.title,
     botElo:game.mode==='bot'?game.botElo:0,playerColor,
     playerRatingBefore:game.mode==='bot'?ratingBefore:null,playerRatingAfter:game.mode==='bot'?stats.rating:null,
     whiteRatingBefore:battleChanges?.white?.before??null,blackRatingBefore:battleChanges?.black?.before??null,
