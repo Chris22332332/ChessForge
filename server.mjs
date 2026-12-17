@@ -16,7 +16,7 @@ const HOST = process.env.HOST || '127.0.0.1';
 const PORT = Number(process.env.PORT || process.env.CHESSFORGE_PORT || 4173);
 const MAX_BODY = 1024 * 1024;
 const MIME = { '.html':'text/html; charset=utf-8', '.css':'text/css; charset=utf-8', '.js':'text/javascript; charset=utf-8', '.svg':'image/svg+xml', '.png':'image/png', '.webmanifest':'application/manifest+json; charset=utf-8' };
-const PUBLIC_FILES = new Set(['/index.html', '/styles.css', '/app.js', '/engine.js', '/online-client.js', '/favicon.svg', '/favicon-32.png', '/apple-touch-icon.png', '/icon-192.png', '/icon-512.png', '/site.webmanifest', '/privacy.html', '/community.html']);
+const PUBLIC_FILES = new Set(['/index.html', '/styles.css', '/app.js', '/engine.js', '/online-client.js', '/daily-streak.js', '/favicon.svg', '/favicon-32.png', '/apple-touch-icon.png', '/icon-192.png', '/icon-512.png', '/site.webmanifest', '/privacy.html', '/community.html']);
 
 const PROVIDERS = {
   openai: { label:'OpenAI', kind:'openai', base:'https://api.openai.com/v1' },
