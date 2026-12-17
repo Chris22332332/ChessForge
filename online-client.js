@@ -131,7 +131,7 @@ function onServerMessage(message) {
       if (message.profile) { onlineProfile = { id: message.profile.id, name: message.profile.name, token: onlineProfile.token || '' }; onlineState.profile = message.profile; saveProfile(); }
       redraw(); break;
     case 'queue_waiting':
-      onlineState.queue = { timeControl: message.timeControl, rated: message.rated };
+      onlineState.queue = { timeControl: message.timeControl, rated: message.rated, spectatable: message.spectatable === true };
       onlineState.error = ''; redraw(); break;
     case 'queue_cancelled': onlineState.queue = null; redraw(); break;
     case 'invite_created':
@@ -181,7 +181,9 @@ function onServerMessage(message) {
       redraw(); loadLeaderboard(); loadClubOverview(true); break;
     case 'error':
       onlineState.error = message.message || 'Online action failed.';
-      onlineState.awaitingMove = false; onlineState.connecting = false; redraw(); break;
+      onlineState.awaitingMove = false; onlineState.connecting = false;
+      if (['room_unavailable','room_host_offline','room_already_started'].includes(message.code)) loadClubOverview(true);
+      redraw(); break;
   }
 }
 function makeInviteLink(code) {
@@ -354,6 +356,7 @@ function renderOnlineGame() {
   const matchActions = spectator ? `<div class="online-match-actions"><button class="btn btn-outline" data-online-action="leave-room">Stop watching</button></div>` : finished ? finishActions : `<div class="online-match-actions">${claimDrawAction}${drawAction}<button class="btn btn-danger" data-online-action="resign" ${room.status !== 'active' ? 'disabled' : ''}>Resign</button></div>`;
   return `<section class="online-stage" id="online-stage" aria-label="Online chess match">
     <header class="online-stage-toolbar"><div class="online-wordmark"><span>♞</span><div><strong>CHESSFORGE</strong><small>${spectator ? 'WATCHING LIVE' : 'ONLINE MATCH'} · ${escapeHtml(room.code)}</small></div></div><div class="online-toolbar-actions"><span class="online-game-tag">${statusLabel} · ${escapeHtml(room.timeControl || '5+3')}</span><button class="btn btn-outline btn-small" data-online-action="fullscreen">⛶ Fullscreen</button><button class="btn btn-outline btn-small online-exit-fullscreen" data-online-action="exit-fullscreen">Exit fullscreen ✕</button><button class="btn btn-ghost btn-small" data-online-action="leave-room">${spectator ? 'Stop watching' : 'Leave game'}</button></div></header>
+    ${onlineState.error ? `<div class="online-alert" role="alert">${escapeHtml(onlineState.error)}</div>` : ''}
     ${waiting}
     <div class="online-stage-layout">
       <div class="online-board-column">${playerStrip(topSide,topPlayer,'top')}${renderOnlineBoard(room, orientation, onlineState.selected, !spectator && yourTurn && !isPaused && !finished)}${promotion}${playerStrip(bottomSide,bottomPlayer,'bottom')}</div>
@@ -380,7 +383,7 @@ function renderOnlinePage() {
   const roomSearch = new URLSearchParams(location.search).get('room') || '';
   const connection = onlineState.connected ? `<span class="online-connection-dot live"></span> Connected · ${Math.max(1, onlineState.serverOnlineCount)} players` : onlineState.connecting ? '<span class="online-connection-dot busy"></span> Connecting to game server…' : '<span class="online-connection-dot"></span> Not connected';
   const warning = onlineState.error ? `<div class="online-alert" role="alert">${escapeHtml(onlineState.error)}</div>` : '';
-  const queuePanel = onlineState.queue ? `<section class="online-queue-banner"><span class="online-spinner"></span><div><strong>Finding an opponent…</strong><small>${onlineState.queue.rated ? `Rated · ${onlineState.queue.timeControl} · starts within ±150 Elo and widens every 10 seconds` : `Casual · ${onlineState.queue.timeControl} · no rating filter`} · Keep this page open</small></div><button class="btn btn-outline btn-small" data-online-action="cancel-queue">Cancel</button></section>` : '';
+  const queuePanel = onlineState.queue ? `<section class="online-queue-banner"><span class="online-spinner"></span><div><strong>Finding an opponent…</strong><small>${onlineState.queue.rated ? `Rated · ${onlineState.queue.timeControl} · starts within ±150 Elo and widens every 10 seconds` : `Casual · ${onlineState.queue.timeControl} · no rating filter`} · ${onlineState.queue.spectatable ? 'Spectators enabled' : 'Private game'} · Keep this page open</small></div><button class="btn btn-outline btn-small" data-online-action="cancel-queue">Cancel</button></section>` : '';
   const liveRows = onlineState.liveGames.length ? onlineState.liveGames.map(g => `<div class="online-live-row"><div><strong>${escapeHtml(g.white)}</strong> <span>vs</span> <strong>${escapeHtml(g.black)}</strong><small>${g.rated ? 'Rated' : 'Casual'} · ${escapeHtml(g.timeControl)} · ${g.moves} moves · ${g.spectators} watching</small></div><button class="btn btn-outline btn-small" data-online-action="watch-room" data-room-code="${escapeHtml(g.code)}">Watch live</button></div>`).join('') : '<div class="online-empty-leader">No public live games yet. Enable spectators when creating a room, or watch tournament games here.</div>';
   const publicRoomRows = onlineState.publicRooms.length ? onlineState.publicRooms.map(r => `<div class="online-public-room"><div class="online-public-room-host"><span class="online-public-room-mark">♟</span><div><strong>${escapeHtml(r.host)}</strong><small>${escapeHtml(r.hostColor.toUpperCase())} · ${r.hostRating} Elo · ${escapeHtml(r.timeControl)} · ${r.rated ? 'Rated' : 'Casual'}</small></div></div><div class="online-public-room-meta"><span class="online-room-open-pill">1 OPEN SEAT</span><code>${escapeHtml(r.code)}</code></div><button class="btn btn-dark btn-small" data-online-action="join-public-room" data-room-code="${escapeHtml(r.code)}">Join room</button></div>`).join('') : '<div class="online-empty-leader">No public rooms are waiting right now. Create one and it will appear here for everyone.</div>';
   const tournamentRows = onlineState.tournaments.length ? onlineState.tournaments.map(t => {
@@ -392,9 +395,9 @@ function renderOnlinePage() {
   const tabs = [
     ['quick','Quick play'], ['create','Create room'], ['join','Join room'], ['public','Public rooms'], ['live','Live games']
   ].map(([id,label]) => `<button type="button" class="online-lobby-tab ${onlineState.lobbyTab===id?'active':''}" data-online-tab="${id}" aria-selected="${onlineState.lobbyTab===id?'true':'false'}">${label}${id==='public' && onlineState.publicRooms.length ? `<span>${onlineState.publicRooms.length}</span>` : ''}</button>`).join('');
-  const quickPanel = `<section class="card online-quick-card"><div class="online-panel-heading"><div><span class="tiny-label">QUICK MATCH</span><h3>Play someone now</h3><p>Get paired by time control. Rated matches start near your Elo and widen their search as you wait.</p></div><span class="online-quick-mark">⚔</span></div><div class="online-match-options"><label><span>Time control</span><select id="online-quick-time" class="select-control"><option value="180+2">Blitz · 3 + 2</option><option value="300+3" selected>Blitz · 5 + 3</option><option value="600+5">Rapid · 10 + 5</option><option value="900+10">Rapid · 15 + 10</option><option value="60+0">Bullet · 1 + 0</option><option value="1800+10">Classical · 30 + 10</option></select></label><label class="online-check-option"><input type="checkbox" id="online-quick-rated" checked><span>Rated game</span></label></div><button class="btn btn-dark online-primary-button" data-online-action="quick-match" ${!onlineState.connected ? 'disabled' : ''}>Find opponent <span>→</span></button><small class="online-action-help">Rated games affect your server-wide Elo and seek a close rating first. Casual games do not affect ratings.</small></section>`;
+  const quickPanel = `<section class="card online-quick-card"><div class="online-panel-heading"><div><span class="tiny-label">QUICK MATCH</span><h3>Play someone now</h3><p>Get paired by time control. Rated matches start near your Elo and widen their search as you wait.</p></div><span class="online-quick-mark">⚔</span></div><div class="online-match-options"><label><span>Time control</span><select id="online-quick-time" class="select-control"><option value="180+2">Blitz · 3 + 2</option><option value="300+3" selected>Blitz · 5 + 3</option><option value="600+5">Rapid · 10 + 5</option><option value="900+10">Rapid · 15 + 10</option><option value="60+0">Bullet · 1 + 0</option><option value="1800+10">Classical · 30 + 10</option></select></label><label class="online-check-option"><input type="checkbox" id="online-quick-rated" checked><span>Rated game</span></label><label class="online-check-option"><input type="checkbox" id="online-quick-spectatable"><span>Allow public spectators</span></label></div><button class="btn btn-dark online-primary-button" data-online-action="quick-match" ${!onlineState.connected ? 'disabled' : ''}>Find opponent <span>→</span></button><small class="online-action-help">Games stay private unless you enable public spectators. A game starts only after another player joins the same queue. Rated results update your server-wide Elo.</small></section>`;
   const createPanel = `<section class="card online-friend-card"><div class="online-panel-heading"><div><span class="tiny-label">ROOM BUILDER</span><h3>Create a chess room</h3><p>Choose who can find the room. Every room gets a shareable six-character code and invite link.</p></div><span class="online-quick-mark">♞</span></div><div class="online-room-form-grid"><label><span>Room visibility</span><select id="online-room-visibility" class="select-control"><option value="private" selected>Private · invite code only</option><option value="public">Public · listed for everyone</option></select></label><label><span>Time control</span><select id="online-friend-time" class="select-control"><option value="300+3" selected>5 + 3</option><option value="180+2">3 + 2</option><option value="600+5">10 + 5</option><option value="900+10">15 + 10</option><option value="1800+10">30 + 10</option></select></label><label><span>Your color</span><select id="online-friend-color" class="select-control"><option value="random" selected>Random</option><option value="white">White</option><option value="black">Black</option></select></label></div><div class="online-room-checks"><label class="online-check-option"><input type="checkbox" id="online-friend-rated" checked><span>Rated match</span></label><label class="online-check-option"><input type="checkbox" id="online-friend-spectatable" checked><span>Allow spectators to watch once the game starts</span></label></div><button class="btn btn-accent online-primary-button" data-online-action="create-room" ${!onlineState.connected ? 'disabled' : ''}>Create room <span>→</span></button><p class="online-action-help">Private rooms never appear in Public Rooms or Live Games. Public rooms appear in the open-room list until a second player joins.</p></section>`;
-  const joinPanel = `<section class="card online-join-room-card"><div class="online-panel-heading"><div><span class="tiny-label">JOIN BY INVITE</span><h3>Enter a room code</h3><p>Paste the six-character code or open a link someone shared with you.</p></div><span class="online-quick-mark">↗</span></div><div class="online-join-fields online-join-fields-large"><input id="online-room-code" class="text-control" value="${escapeHtml(roomSearch)}" maxlength="6" placeholder="e.g. K7M2QP" autocapitalize="characters" autocomplete="off"><button class="btn btn-dark" data-online-action="join-room" ${!onlineState.connected ? 'disabled' : ''}>Join room</button></div><p class="online-action-help">A private code is only shared with invited people. Public room codes are also displayed in the Public Rooms tab.</p></section>`;
+  const joinPanel = `<section class="card online-join-room-card"><div class="online-panel-heading"><div><span class="tiny-label">JOIN BY INVITE</span><h3>Enter a room code</h3><p>Paste the six-character code or open a link someone shared with you.</p></div><span class="online-quick-mark">↗</span></div><div class="online-join-fields online-join-fields-large"><input id="online-room-code" class="text-control" value="${escapeHtml(roomSearch)}" maxlength="6" placeholder="e.g. K7M2QP" autocapitalize="characters" autocomplete="off"><button class="btn btn-dark" data-online-action="join-room" ${!onlineState.connected ? 'disabled' : ''}>Join as player</button><button class="btn btn-outline" data-online-action="watch-room-code" ${!onlineState.connected ? 'disabled' : ''}>Watch game</button></div><p class="online-action-help">Join as player only works while a seat is open. Use Watch game for an already-started room that allows spectators.</p></section>`;
   const publicPanel = `<section class="card online-public-rooms-card"><div class="online-panel-heading"><div><span class="tiny-label">OPEN WAITING ROOMS</span><h3>Public rooms</h3><p>These rooms are waiting for another player. Anyone can join an open seat.</p></div><button class="text-link" data-online-action="refresh-club">Refresh ↻</button></div><div class="online-public-room-list">${publicRoomRows}</div></section>`;
   const livePanel = `<section class="card online-live-card"><div class="online-panel-heading"><div><span class="tiny-label">SPECTATOR GALLERY</span><h3>Live games</h3><p>Watch public games in progress. Watching never gives control of the board or changes your rating.</p></div><button class="text-link" data-online-action="refresh-club">Refresh ↻</button></div><div class="online-live-list">${liveRows}</div></section>`;
   const activePanel = ({quick:quickPanel,create:createPanel,join:joinPanel,public:publicPanel,live:livePanel})[onlineState.lobbyTab] || quickPanel;
@@ -428,6 +431,17 @@ function showServerAddressDialog() {
     connectOnline();
   } catch { setError('Enter a valid HTTPS server URL. HTTP is allowed only for localhost.'); }
 }
+async function ensureOnlineConnection() {
+  if (onlineState.connected && socket?.readyState === WebSocket.OPEN) return true;
+  const connected = await connectOnline();
+  if (!connected) {
+    onlineState.error ||= 'Could not connect to the ChessForge game server. Reconnect and try again.';
+    redraw();
+    return false;
+  }
+  return true;
+}
+
 async function handleOnlineAction(action, element) {
   if (action === 'export-profile') {
     const profileFile = { app: 'ChessForge guest profile', version: 1, server: safeServerBase(), profile: { id: onlineProfile.id, name: onlineProfile.name, token: onlineProfile.token } };
@@ -447,17 +461,22 @@ async function handleOnlineAction(action, element) {
   if (action === 'refresh-leaderboard') { loadLeaderboard(); notify('Leaderboard refreshed.'); return true; }
   if (action === 'quick-match') {
     if (!setProfileName(document.querySelector('#online-profile-name')?.value)) return true;
-    if (!onlineState.connected) await connectOnline();
+    if (!await ensureOnlineConnection()) return true;
     const timeControl = document.querySelector('#online-quick-time')?.value || '300+3';
     const rated = document.querySelector('#online-quick-rated')?.checked !== false;
-    onlineState.queue = { timeControl, rated };
-    if (!send('queue', { timeControl, rated })) { onlineState.queue = null; onlineState.error = 'Not connected. Reconnect and try again.'; }
+    const spectatable = document.querySelector('#online-quick-spectatable')?.checked === true;
+    if (send('queue', { timeControl, rated, spectatable })) {
+      onlineState.queue = { timeControl, rated, spectatable };
+      onlineState.error = '';
+    } else {
+      onlineState.queue = null; onlineState.error = 'The connection closed before matchmaking started. Reconnect and try again.';
+    }
     redraw(); return true;
   }
   if (action === 'cancel-queue') { send('cancel_queue'); onlineState.queue = null; redraw(); return true; }
   if (action === 'create-room') {
     if (!setProfileName(document.querySelector('#online-profile-name')?.value)) return true;
-    if (!onlineState.connected) await connectOnline();
+    if (!await ensureOnlineConnection()) return true;
     const timeControl = document.querySelector('#online-friend-time')?.value || '300+3';
     const color = document.querySelector('#online-friend-color')?.value || 'random';
     const rated = document.querySelector('#online-friend-rated')?.checked !== false;
@@ -467,7 +486,7 @@ async function handleOnlineAction(action, element) {
     return true;
   }
   if (action === 'join-public-room') {
-    if (!onlineState.connected) await connectOnline();
+    if (!await ensureOnlineConnection()) return true;
     const code = String(element?.dataset.roomCode || '').trim().toUpperCase();
     if (!/^[A-Z2-9]{6}$/.test(code)) { notify('That public room code is not valid.'); return true; }
     if (!send('join_room', { code })) notify('Could not connect. Reconnect and try again.');
@@ -475,10 +494,18 @@ async function handleOnlineAction(action, element) {
   }
   if (action === 'join-room') {
     if (!setProfileName(document.querySelector('#online-profile-name')?.value)) return true;
-    if (!onlineState.connected) await connectOnline();
+    if (!await ensureOnlineConnection()) return true;
     const code = (document.querySelector('#online-room-code')?.value || pendingInvite).trim().toUpperCase();
-    if (code.length !== 6) { notify('Enter the six-character room code.'); return true; }
-    send('join_room', { code }); return true;
+    if (!/^[A-Z2-9]{6}$/.test(code)) { onlineState.error = 'Enter a valid six-character room code.'; redraw(); return true; }
+    if (!send('join_room', { code })) { onlineState.error = 'The connection closed before the room could be joined. Reconnect and try again.'; redraw(); }
+    return true;
+  }
+  if (action === 'watch-room-code') {
+    if (!await ensureOnlineConnection()) return true;
+    const code = (document.querySelector('#online-room-code')?.value || '').trim().toUpperCase();
+    if (!/^[A-Z2-9]{6}$/.test(code)) { onlineState.error = 'Enter a valid six-character room code to watch.'; redraw(); return true; }
+    if (!send('watch_room', { code })) { onlineState.error = 'The connection closed before the game could be opened.'; redraw(); }
+    return true;
   }
   if (action === 'copy-room-code') {
     const code = onlineState.room?.code; if (!code) return true;
@@ -494,7 +521,7 @@ async function handleOnlineAction(action, element) {
     return true;
   }
   if (action === 'refresh-club') { await loadClubOverview(true); loadLeaderboard(); notify('Live games and events refreshed.'); return true; }
-  if (action === 'watch-room') { if (!onlineState.connected) await connectOnline(); const code=element?.dataset.roomCode || ''; if(!/^[A-Z2-9]{6}$/i.test(code)){notify('That live game code is invalid.');return true;} send('watch_room',{code}); return true; }
+  if (action === 'watch-room') { if (!await ensureOnlineConnection()) return true; const code=element?.dataset.roomCode || ''; if(!/^[A-Z2-9]{6}$/i.test(code)){onlineState.error='That live game code is invalid.';redraw();return true;} if(!send('watch_room',{code})){onlineState.error='The connection closed before the game could be opened.';redraw();} return true; }
   if (action === 'quick-chat') { const text=element?.dataset.chatText || ''; send('quick_chat',{text}); return true; }
   if (action === 'create-tournament') { if(!setProfileName(document.querySelector('#online-profile-name')?.value))return true; if(!onlineState.connected)await connectOnline(); send('create_tournament',{name:document.querySelector('#online-tournament-name')?.value||'ChessForge Swiss',rounds:Number(document.querySelector('#online-tournament-rounds')?.value||3),maxPlayers:Number(document.querySelector('#online-tournament-size')?.value||8),timeControl:document.querySelector('#online-tournament-time')?.value||'300+3'}); return true; }
   if (action === 'join-tournament' || action === 'leave-tournament' || action === 'start-tournament' || action === 'advance-tournament') { if(!onlineState.connected)await connectOnline(); const id=element?.dataset.tournamentId||''; const type=action==='join-tournament'?'join_tournament':action==='leave-tournament'?'leave_tournament':action==='start-tournament'?'start_tournament':'advance_tournament'; send(type,{id}); return true; }

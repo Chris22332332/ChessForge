@@ -197,9 +197,14 @@ try {
   assert.ok(!privateLiveList.games.some(game=>game.code===privateSpectatorWaiting.code),'a private game remains hidden from public live-game discovery even when it allows code-based spectators');
   const privateOpenList=await (await fetch(`${base}/api/online/rooms`,{cache:'no-store'})).json();
   assert.ok(!privateOpenList.rooms.some(room=>room.code===privateSpectatorWaiting.code),'a private game never leaks into the public waiting-room directory');
+  const privateJoinAttemptAt=privateSpectatorViewer.messages.length;
   privateSpectatorViewer.send('join_room',{code:privateSpectatorWaiting.code});
+  const privateJoinDenied=await privateSpectatorViewer.waitFor(m=>m.type==='error'&&m.code==='room_already_started',5000,privateJoinAttemptAt);
+  assert.match(privateJoinDenied.message,/already started/i,'joining an active room never silently puts a player into spectator mode');
+  privateSpectatorViewer.send('watch_room',{code:privateSpectatorWaiting.code});
   const privateSpectatorState=await privateSpectatorViewer.waitFor(m=>m.type==='room_state'&&m.code===privateSpectatorWaiting.code&&m.viewerRole==='spectator');
   assert.equal(privateSpectatorState.visibility,'private','room code grants read-only viewing without making the private room public');
+  assert.equal(privateSpectatorState.spectatable,true,'room state includes its spectator permission');
   privateSpectatorHost.send('resign');
   await Promise.all([sameRoom(privateSpectatorHost,'finished',0),sameRoom(privateSpectatorPlayer,'finished',0)]);
   await privateSpectatorViewer.waitFor(m=>m.type==='room_state'&&m.status==='finished');
@@ -215,6 +220,7 @@ try {
   publicHost.send('create_room',{rated:false,timeControl:'300+3',color:'white',visibility:'public',spectatable:true});
   const publicWaiting=await publicHost.waitFor(m=>m.type==='room_state'&&m.status==='waiting');
   assert.equal(publicWaiting.visibility,'public','public-room visibility is returned in the authoritative room state');
+  assert.equal(publicWaiting.spectatable,true,'room state preserves the host spectator preference');
   const roomDirectory=await (await fetch(`${base}/api/online/rooms`,{cache:'no-store'})).json();
   const listedRoom=roomDirectory.rooms.find(room=>room.code===publicWaiting.code);
   assert.ok(listedRoom,'new public waiting room appears in the dedicated open-room directory');
@@ -312,12 +318,15 @@ try {
   const dave = new Client('client-dave-0001', 'Dave');
   await Promise.all([carol.ready, dave.ready]);
   await Promise.all([carol.waitFor(m => m.type === 'welcome'), dave.waitFor(m => m.type === 'welcome')]);
-  carol.send('queue', { rated: false, timeControl: '180+2' });
-  await carol.waitFor(m => m.type === 'queue_waiting');
-  dave.send('queue', { rated: false, timeControl: '180+2' });
+  carol.send('queue', { rated: false, timeControl: '180+2', spectatable:true });
+  const carolQueued = await carol.waitFor(m => m.type === 'queue_waiting');
+  assert.equal(carolQueued.spectatable,true,'queue confirmation returns the spectator setting');
+  dave.send('queue', { rated: false, timeControl: '180+2', spectatable:true });
   const [carolPair, davePair] = await Promise.all([sameRoom(carol, 'active', 0), sameRoom(dave, 'active', 0)]);
   assert.equal(carolPair.code, davePair.code, 'quick match pairs players into the same server room');
   assert.equal(carolPair.rated, false, 'casual queue matches do not change rating');
+  assert.equal(carolPair.visibility, 'public', 'quick matches become public only when both players opt in');
+  assert.equal(carolPair.spectatable, true, 'server confirms the shared spectator preference');
   assert.equal(carolPair.spectatorCount, 0, 'new public rooms start with no spectators');
 
   testStage = 'live gallery and spectator permissions';
@@ -352,6 +361,23 @@ try {
   eve.send('leave_watch');
   await eve.waitFor(m => m.type === 'left_room', 5000, eveLeaveAt);
   assert.equal((await carol.waitFor(m => m.type === 'room_state' && m.spectatorCount === 0, 5000, carolSpectatorUpdateAt)).spectatorCount, 0, 'spectator count decrements when a viewer leaves');
+
+  testStage = 'quick matchmaking defaults private';
+  const privateQueueHost = new Client('client-private-queue-01','Private Queue Host');
+  const privateQueueJoiner = new Client('client-private-queue-02','Private Queue Joiner');
+  await Promise.all([privateQueueHost.ready,privateQueueJoiner.ready]);
+  await Promise.all([privateQueueHost.waitFor(m=>m.type==='welcome'),privateQueueJoiner.waitFor(m=>m.type==='welcome')]);
+  privateQueueHost.send('queue',{rated:false,timeControl:'60+0'});
+  const privateQueueWaiting = await privateQueueHost.waitFor(m=>m.type==='queue_waiting');
+  assert.equal(privateQueueWaiting.spectatable,false,'quick-match queue defaults to private');
+  privateQueueJoiner.send('queue',{rated:false,timeControl:'60+0'});
+  const [privateQueueStarted,privateQueueOpponent] = await Promise.all([sameRoom(privateQueueHost,'active',0),sameRoom(privateQueueJoiner,'active',0)]);
+  assert.equal(privateQueueStarted.visibility,'private','default quick-match games are private');
+  const privateQueueGallery = await (await fetch(`${base}/api/online/live`,{cache:'no-store'})).json();
+  assert.ok(!privateQueueGallery.games.some(game=>game.code===privateQueueStarted.code),'default quick-match games are not published in Live Games');
+  privateQueueHost.send('resign');
+  await Promise.all([sameRoom(privateQueueHost,'finished',0),sameRoom(privateQueueJoiner,'finished',0)]);
+  await Promise.all([privateQueueHost.closeAndWait(),privateQueueJoiner.closeAndWait()]);
 
   testStage = 'Swiss tournament with standings and byes';
   const erin = new Client('client-erin-0001', 'Erin');

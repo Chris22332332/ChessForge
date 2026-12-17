@@ -250,7 +250,7 @@ export async function attachOnlineMultiplayer(server, options = {}) {
     return {
       type: 'room_state',
       room: {
-        code: room.code, status: room.status, rated: room.rated, visibility: room.visibility || 'private',
+        code: room.code, status: room.status, rated: room.rated, visibility: room.visibility || 'private', spectatable: room.spectatable === true,
         timeControl: `${Math.round(room.baseMs / 1000)}+${Math.round(room.incrementMs / 1000)}`,
         players: {
           white: white ? { id: white.id, name: white.name, rating: white.rating, connected: online(white.id) } : null,
@@ -320,7 +320,8 @@ export async function attachOnlineMultiplayer(server, options = {}) {
   function beginQueueMatch(first, second, settings) {
     const whitePeer = randomSide() === 'white' ? first : second;
     const blackPeer = whitePeer === first ? second : first;
-    const room = newRoom({ whiteId: whitePeer.playerId, blackId: blackPeer.playerId, rated: settings.rated, baseMs: settings.baseMs, incrementMs: settings.incrementMs, status: 'active', visibility: 'public', spectatable: true });
+    const spectatable = settings.spectatable === true;
+    const room = newRoom({ whiteId: whitePeer.playerId, blackId: blackPeer.playerId, rated: settings.rated, baseMs: settings.baseMs, incrementMs: settings.incrementMs, status: 'active', visibility: spectatable ? 'public' : 'private', spectatable });
     attachSeat(whitePeer, room, 'white'); attachSeat(blackPeer, room, 'black'); startRoom(room);
     broadcastRoom(room); persist();
   }
@@ -329,6 +330,7 @@ export async function attachOnlineMultiplayer(server, options = {}) {
     const timeControl = String(data.timeControl || '300+3');
     if (!TIME_CONTROLS.has(timeControl)) return fail(peer, 'Choose one of the available time controls.');
     const rated = data.rated !== false;
+    const spectatable = data.spectatable === true;
     const key = `${rated ? 'rated' : 'casual'}:${timeControl}`;
     const [baseSec, incSec] = timeControl.split('+').map(Number);
     leaveQueue(peer);
@@ -340,12 +342,12 @@ export async function attachOnlineMultiplayer(server, options = {}) {
       const remaining = queue.filter(entry => entry !== opponent);
       if (remaining.length) queues.set(key, remaining); else queues.delete(key);
       peer.queueKey = null; opponent.peer.queueKey = null;
-      beginQueueMatch(peer, opponent.peer, { rated, baseMs: baseSec * 1000, incrementMs: incSec * 1000 });
+      beginQueueMatch(peer, opponent.peer, { rated, baseMs: baseSec * 1000, incrementMs: incSec * 1000, spectatable: spectatable && opponent.spectatable === true });
       return;
     }
     leaveQueue(peer);
-    queue.push({ peer, rating: myRating, addedAt: now }); queues.set(key, queue); peer.queueKey = key;
-    send(peer, 'queue_waiting', { timeControl, rated, position: 1, ratingWindow: rated ? matchmakingRatingWindow(0) : null });
+    queue.push({ peer, rating: myRating, addedAt: now, spectatable }); queues.set(key, queue); peer.queueKey = key;
+    send(peer, 'queue_waiting', { timeControl, rated, spectatable, position: 1, ratingWindow: rated ? matchmakingRatingWindow(0) : null });
   }
   function createPrivateRoom(peer, data) {
     if (peer.roomCode || peer.spectatingCode) return fail(peer, 'Finish or leave your current game or spectating session first.');
@@ -373,8 +375,7 @@ export async function attachOnlineMultiplayer(server, options = {}) {
       if (hostId && !online(hostId)) return fail(peer, 'The room host is offline. Ask them to reconnect before joining.', 'room_host_offline');
     }
     if (room.status !== 'waiting') {
-      if (room.spectatable && ['active','paused','finished'].includes(room.status)) return watchRoom(peer, { code });
-      return fail(peer, 'That room is already full or does not allow spectators.', 'room_unavailable');
+      return fail(peer, 'That game has already started or is full. Use Watch game for spectator access, or ask the host for a new waiting room.', 'room_already_started');
     }
     if (room.seats.white === peer.playerId || room.seats.black === peer.playerId) return fail(peer, 'You are already the host of this room.');
     const side = room.seats.white ? 'black' : 'white';
