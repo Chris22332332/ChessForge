@@ -16,8 +16,9 @@
     "test:app": "node app.smoke.test.js",
     "test:server": "node server.smoke.test.js",
     "test:online": "node online.smoke.test.js",
-    "test": "npm run build && npm run test:engine && npm run test:progress && npm run test:accounts && npm run test:network && npm run test:provider && npm run test:render && npm run test:app && npm run test:server && npm run test:online",
+    "test": "npm run build && npm run test:engine && npm run test:progress && npm run test:accounts && npm run test:storage && npm run test:network && npm run test:provider && npm run test:render && npm run test:app && npm run test:server && npm run test:online",
     "test:accounts": "node account-auth.test.mjs",
-    "test:render": "node render-config.test.mjs"
+    "test:render": "node render-config.test.mjs",
+    "test:storage": "node data-directory.test.mjs"
   }
 }
