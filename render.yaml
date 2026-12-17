@@ -1,0 +1,24 @@
+services:
+  - type: web
+    name: chessforge-club
+    runtime: node
+    plan: 0.5c-512mb
+    region: ohio
+    numInstances: 1
+    buildCommand: npm test
+    startCommand: npm start
+    healthCheckPath: /api/online/health
+    autoDeployTrigger: checksPass
+    envVars:
+      - key: NODE_VERSION
+        value: 26.15.0
+      - key: HOST
+        value: 0.0.0.0
+      - key: NODE_ENV
+        value: production
+      - key: CHESSFORGE_DATA_DIR
+        value: /var/data
+    disk:
+      name: chessforge-data
+      mountPath: /var/data
+      sizeGB: 1
