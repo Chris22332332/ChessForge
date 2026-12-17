@@ -13,7 +13,7 @@ export async function prepareDataDirectory(requestedPath, options = {}) {
     await fs.mkdir(requested, { recursive: true, mode: 0o700 });
     return { path: requested, fallback: false, requested };
   } catch (error) {
-    if (!['EACCES', 'EPERM', 'EROFS', 'ENOTDIR'].includes(error?.code) || fallbackPath === requested) throw error;
+    if (!['EACCES', 'EPERM', 'EROFS', 'ENOTDIR', 'ENOENT'].includes(error?.code) || fallbackPath === requested) throw error;
     await fs.mkdir(fallbackPath, { recursive: true, mode: 0o700 });
     return { path: fallbackPath, fallback: true, requested, reason: error.code };
   }
