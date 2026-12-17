@@ -6,10 +6,22 @@ import { fileURLToPath } from 'node:url';
 const root = path.dirname(fileURLToPath(import.meta.url));
 const read = name => fs.readFileSync(path.join(root, name), 'utf8');
 const blueprint = read('render.yaml');
-const nodeVersion = read('.node-version').trim();
 const packageJson = JSON.parse(read('package.json'));
 const workflow = read('.github/workflows/tests.yml');
 const readme = read('README.md');
+
+// GitHub's browser-based \"Add files via upload\" flow can omit hidden files.
+// Keep .node-version as a convenience for local tooling, but do not make the
+// production build depend on it: Render also receives NODE_VERSION from
+// render.yaml, and GitHub Actions pins the same version in its workflow.
+const versionFile = path.join(root, '.node-version');
+const versionFromFile = fs.existsSync(versionFile)
+  ? fs.readFileSync(versionFile, 'utf8').trim()
+  : '';
+const versionFromBlueprint = blueprint.match(/- key:\s*NODE_VERSION\s*\n\s*value:\s*([^\s#]+)/)?.[1] || '';
+const versionFromWorkflow = workflow.match(/node-version:\s*([^\s#]+)/)?.[1] || '';
+const nodeVersion = versionFromFile || versionFromBlueprint || versionFromWorkflow || process.env.NODE_VERSION;
+assert.ok(nodeVersion, 'Node version must be defined in .node-version, NODE_VERSION, render.yaml, or GitHub Actions.');
 
 assert.match(blueprint, /type:\s*web/, 'Render must create a full web service');
 assert.match(blueprint, /runtime:\s*node/, 'Render must use the Node runtime');
