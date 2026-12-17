@@ -1,6 +1,6 @@
 # ChessForge 3.6.0
 
-ChessForge is a full browser-based chess club and learning workspace. The hosted version includes real accounts, username availability, saved progress, remote multiplayer, rated games, spectators, quick reactions, and Swiss-style tournaments. It also includes local bots, pass-and-play, lessons, puzzles, openings, analysis tools, and an optional AI tutor connection.
+ChessForge is a full browser-based chess club and learning workspace. The hosted version includes real accounts, username availability, progress sync, remote multiplayer, rated games, spectators, quick reactions, and Swiss-style tournaments. It also includes local bots, pass-and-play, lessons, puzzles, openings, analysis tools, and an optional AI tutor connection. **Free Render note:** ChessForge can run on Render Free, but its temporary filesystem can be cleared when the service spins down, restarts, or redeploys. Accounts, ratings, rooms, and tournament records stored on that filesystem are therefore not guaranteed to survive those events. Export important progress and do not treat a Free deployment as permanent account storage.
 
 This is a Node.js web service, not just a static HTML site. Use the complete project and its `render.yaml` file to host the full product. The standalone `ChessForge.html` file is for offline local chess and study; it does not contain the online server, account API, or cross-device multiplayer.
 
@@ -93,7 +93,7 @@ The local launcher binds to `127.0.0.1`, so it is reachable only from the same c
 
 ## Publish the full site on Render
 
-**Use a Render Web Service / Blueprint, not a Static Site.** ChessForge needs the Node server for accounts, persistence, AI requests, WebSockets, live clocks, multiplayer, spectator mode, and tournaments. The project root includes `render.yaml`, which defines the service. It selects the current `0.5c-512mb` plan ID and Ohio region for a Midwest deployment, and deploys only after the GitHub checks pass.
+**Use a Render Web Service / Blueprint, not a Static Site.** ChessForge needs the Node server for accounts, data files, AI requests, WebSockets, live clocks, multiplayer, spectator mode, and tournaments. The project root includes `render.yaml`, configured for Render's Free plan, one instance, writable temporary storage, and deployment only after GitHub checks pass. The Free plan has no persistent disk, so server-side account and game data can be lost when Render replaces the container.
 
 ### Account eligibility and billing
 
@@ -101,36 +101,33 @@ Render requires account holders to meet its current age and contract-eligibility
 
 ### Deploy from GitHub
 
-1. Create a new, empty GitHub repository. Give it a name such as `chessforge`.
-2. Extract `ChessForge-3.6.0-Complete.zip` on your computer.
-3. Upload the contents of the extracted project folder to the repository root. Upload the files and folders themselves; do not commit the ZIP as one file.
-4. Make sure `render.yaml` is at the repository root beside `package.json` and `server.mjs`.
-5. In Render, choose **New → Blueprint**, connect the GitHub repository, and review the `chessforge-club` service detected from `render.yaml`.
-6. Apply the Blueprint and wait for the build. Its build command is `npm test`; Render will not finish a successful deployment if the test command fails.
-7. When the service is live, open the `onrender.com` URL shown in Render. Check `https://YOUR-SERVICE.onrender.com/api/online/health` and `https://YOUR-SERVICE.onrender.com/api/health`.
-8. Open the site on two separate devices or browser profiles. Create two accounts, test username availability, sign out and back in, then create a private invite and play a few moves. Finish a rated match and confirm the leaderboard updates.
-9. Confirm that an account can still sign in after a service restart/redeploy. The data directory must remain mounted at `/var/data`.
-10. Create a **Private Room**, copy its invite link or six-character code, and join from a second device. If spectators are enabled, test that a third device can watch using the code.
-11. Create a **Public Room**, then open the **Public Rooms** tab from another account and join its open seat. Confirm the room disappears from the waiting list once full.
-12. Test the **Live Games** tab separately: only public games that allow spectators should appear there.
-13. Share the public HTTPS URL with friends. They create accounts on the hosted site, then use **Online play → Create Room**, **Join Room**, **Public Rooms**, **Live Games**, or **Quick Play**.
+1. Keep the project files at the root of the ChessForge GitHub repository, beside package.json and server.mjs.
+2. In Render, open the existing ChessForge Web Service connected to the main branch. Do not create a second service.
+3. Keep the instance on the Free plan. Do not add a disk or select a paid plan.
+4. Set the build command to npm test and the start command to npm start.
+5. Set NODE_VERSION=26.15.0, HOST=0.0.0.0, NODE_ENV=production, and CHESSFORGE_DATA_DIR=/tmp/chessforge-data.
+6. Set the health check to /api/online/health. GitHub Actions must pass before the automatic deployment starts.
+7. Open the onrender.com URL and verify both /api/online/health and /api/health.
+8. Test account creation, sign-in, two-device room joining, legal moves, clocks, spectators, and tournaments with two browser profiles.
+
+The server also has a startup fallback: if the configured data directory is missing or unwritable, it creates a private temporary directory under the operating system's temp folder and logs a warning instead of crashing.
 
 ### Render settings in this package
 
-`render.yaml` configures:
+render.yaml configures:
 
+- Plan: **Free**.
 - Runtime: Node.js 26.15.0.
-- Build command: `npm test` (builds the standalone HTML and runs all automated tests).
-- Start command: `npm start`.
-- Host binding: `0.0.0.0`; Render supplies the port through `PORT`.
-- Health check: `/api/online/health`.
-- Environment: `NODE_ENV=production` and `CHESSFORGE_DATA_DIR=/var/data`.
-- One web-service instance.
-- A 1 GB persistent disk mounted at `/var/data` for account hashes, sessions, progress, online ratings, tournaments, match data, and the guest-token signing secret.
+- Build command: npm test (generates the standalone HTML and runs the automated test suite).
+- Start command: npm start.
+- Host binding: 0.0.0.0; Render supplies the port through PORT.
+- Health check: /api/online/health.
+- Environment: NODE_ENV=production and CHESSFORGE_DATA_DIR=/tmp/chessforge-data.
+- One web-service instance; no disk or paid resources are created.
 
-**Do not remove the persistent disk.** Render's default filesystem is ephemeral. A persistent disk is available for paid web services and preserves files beneath the mount path across redeploys/restarts. A disk is attached to a single service instance and prevents horizontal scaling. Live rooms are also held in process memory, so this release intentionally uses one instance. If you later need multiple instances or larger scale, move account/game data to a managed database and live-room events to shared storage/pub-sub before scaling.
+**Free storage limitation:** /tmp/chessforge-data is writable temporary storage, not a persistent disk. ChessForge's accounts, sessions, online player profiles, ratings, rooms, and tournament records can work while the service instance and its files remain available, but Render can clear those files when a Free service spins down, restarts, or deploys. A Free service also spins down after a period without inbound traffic. This means server-side saved accounts and multiplayer records are not guaranteed to survive idle periods or deployments. There is no code-only change that can make Render Free's filesystem persistent. Keep progress exports for anything important.
 
-The current Render pricing page lists the smallest paid web-service plan (`0.5c-512mb`, 0.5 CPU / 512 MB) at about **$7/month** and SSD storage at **$0.25 per GB/month**. With the included 1 GB disk, budget about **$7.25/month before tax or other workspace charges**. Pricing can change; confirm the amount in your Render dashboard before applying the Blueprint. Free web services cannot attach persistent disks and spin down after 15 minutes without inbound traffic, so they are not appropriate for this persistent account and live-clock configuration.
+The app intentionally uses one instance because live rooms, matchmaking queues, and clocks are held in process memory. Running more instances would require moving live state to shared infrastructure first.
 
 ### Before inviting a large group
 
@@ -138,11 +135,11 @@ The current Render pricing page lists the smallest paid web-service plan (`0.5c-
 - Test a complete rated online match from two different devices.
 - Test private-room access, code-based private spectating, public-room discovery/joining, public live-game visibility, and spectator read-only behavior.
 - Test a small tournament, including a bye if the player count is odd.
-- Keep the persistent disk attached and do not scale above one instance.
-- Monitor Render logs, disk usage, and the hosting bill.
+- Keep the Free service at one instance.
+- Check the logs after deploys and export important progress because the Free filesystem is temporary.
 - Publish a monitored operator contact method and review the privacy notice/rules for the audience and location where you share the site.
 
-The project files are deployment-ready, but this workspace cannot publish to your GitHub or Render accounts. A public URL is created only after you connect your repository and deploy it in Render.
+Pushes to main run the GitHub Actions checks. The connected Render service is configured to deploy after those checks pass. Confirm the final deployment status and live health endpoints in the Render Dashboard.
 
 ## Data and security notes
 
@@ -152,7 +149,7 @@ The project files are deployment-ready, but this workspace cannot publish to you
 - The server only serves a whitelist of website assets. Account storage, online storage, secrets, source files, tests, and package metadata are not public static paths.
 - Account progress accepts a strict field allowlist and excludes AI API keys.
 - Deleting an account removes its player record, associated new match-history rows, tournament registrations/pairings, current sessions, and unfinished games without changing ratings.
-- The persistent data files are JSON files on a single disk, not a managed relational database. Keep a backup of the Render disk before major upgrades or experiments. Do not edit these files while the service is running.
+- On Render Free, account and online data are JSON files under /tmp/chessforge-data. This directory is temporary and is not a backup or durable database; its contents can disappear when the service is restarted, spun down, or redeployed. Users should export important progress.
 - The application has not had an independent penetration test, independent legal review, or high-volume load test. Start with a small trusted group. A test suite passing is not a substitute for an external security audit.
 
 ## Run the automated tests
@@ -172,7 +169,7 @@ The test command regenerates `ChessForge.html` and runs:
 5. App smoke tests for navigation, lessons, games, accounts, and settings.
 6. Server tests for health, public assets, favicon/manifest/legal pages, static-file allowlisting, account APIs, and the AI helper.
 7. Two-client WebSocket tests for server-side legal moves, private invites, matchmaking, clocks, draw flow, Elo, reconnect, spectators, quick reactions, Swiss rounds, byes, persistence across restart, and account-bound WebSockets.
-8. Render Blueprint configuration checks for plan, region, disk, health check, Node version, and CI-gated deploys.
+8. Render Blueprint configuration checks for the Free plan, region, temporary writable storage, health check, Node version, and CI-gated deploys.
 9. Account-deletion integration: an authenticated player is removed from an unfinished online room, the opponent is returned to the lobby, and no rating is awarded for that cancelled game.
 
 Tests use temporary data directories and mock AI providers. They do not require a paid AI API key or create a public deployment.
