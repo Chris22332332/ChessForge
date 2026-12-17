@@ -21,7 +21,7 @@ const mockProvider=http.createServer(async(req,res)=>{
   res.statusCode=404;res.end(JSON.stringify({error:{message:'Not found'}}));
 });
 await new Promise(resolve=>mockProvider.listen(fakePort,'127.0.0.1',resolve));
-const child=spawn(process.execPath,['server.mjs'],{cwd:root,env:{...process.env,NODE_ENV:'test',CHESSFORGE_PORT:String(port),CHESSFORGE_DATA_DIR:dataDir},stdio:'ignore'});
+const child=spawn(process.execPath,['server.mjs'],{cwd:root,env:{...process.env,NODE_ENV:'test',PORT:String(port),CHESSFORGE_PORT:String(port),CHESSFORGE_DATA_DIR:dataDir},stdio:'ignore'});
 const base=`http://127.0.0.1:${port}`;
 let healthy=false;
 try {
