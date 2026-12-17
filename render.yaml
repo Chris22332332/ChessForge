@@ -2,7 +2,7 @@ services:
   - type: web
     name: chessforge-club
     runtime: node
-    plan: 0.5c-512mb
+    plan: free
     region: ohio
     numInstances: 1
     buildCommand: npm test
@@ -17,8 +17,4 @@ services:
       - key: NODE_ENV
         value: production
       - key: CHESSFORGE_DATA_DIR
-        value: /var/data
-    disk:
-      name: chessforge-data
-      mountPath: /var/data
-      sizeGB: 1
+        value: /tmp/chessforge-data
