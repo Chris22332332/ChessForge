@@ -24,6 +24,15 @@ let onlineState = {
 let clockTimer = null;
 let lastRoomRevision = 0;
 let lastClockSync = 0;
+function getTutorIdentityHeaders() {
+  if (!onlineProfile?.token || !/^[a-zA-Z0-9_-]{8,80}$/.test(onlineProfile.id||'')) return {};
+  return { 'X-ChessForge-Guest-Id': onlineProfile.id, 'X-ChessForge-Guest-Token': onlineProfile.token };
+}
+function getCurrentOnlineTutorGame() {
+  const room=onlineState.room;
+  if(!room || !Array.isArray(room.moves))return null;
+  return { status:room.status, timeControl:room.timeControl, rated:room.rated, yourSide:room.yourSide||null, turn:room.turn, fen:room.fen, moves:room.moves.slice(-120).map(m=>({san:String(m.san||'').slice(0,16),side:m.side})) };
+}
 
 function loadProfile() {
   try {
@@ -621,5 +630,5 @@ function configureOnline(callbacks = {}) {
 
 export {
   configureOnline, renderOnlinePage, handleOnlineAction, handleOnlineTab, handleOnlineBoard,
-  handleOnlinePromotion, leaveOnlinePage
+  handleOnlinePromotion, leaveOnlinePage, getTutorIdentityHeaders, getCurrentOnlineTutorGame
 };
