@@ -121,6 +121,8 @@ assert.match(get('#view-root').innerHTML,/Ask about a move, your games/,'AI tuto
 const tutorSource=fs.readFileSync(new URL('./app.js',import.meta.url),'utf8');
 assert.ok(tutorSource.includes("if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing&&e.target.matches('#coach-input'))"),'plain Enter sends a tutor message');
 assert.match(tutorSource,/buildTutorPlayerContext/,'tutor prompt includes the player\'s saved game context');
+assert.ok(tutorSource.includes('Recent practice-rating trail'),'tutor receives the practice-rating timeline');
+assert.ok(tutorSource.includes('Older saved friend-battle results'),'tutor can use legacy friend-match summaries without inventing move lists');
 assert.match(tutorSource,/personalizeTutor/,'game-history sharing can be disabled in settings');
 // Enter a lesson through the delegated click handler.
 const lessonTarget={closest(sel){if(sel==='[data-board]'||sel==='[data-view]')return null;if(sel==='[data-lesson]')return{dataset:{lesson:'pieces'}};return null;}};

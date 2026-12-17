@@ -1369,7 +1369,8 @@ function renderChatLog(messages, emptyText) {
 function renderCoach() {
   const ready=Boolean(aiApiKey||appSettings.aiProvider==='ollama');
   const savedGames=(stats.matchHistory||[]).length;
-  const historyLine=appSettings.personalizeTutor ? `${savedGames} saved local game records · ${onlineTutorHistoryStatus==='loaded'?`${onlineTutorHistory?.matches?.length||0} online games loaded`:'online games load from your player profile'}` : 'Personal game history is switched off in Settings.';
+  const oldFriendGames=(battleData.matches||[]).length;
+  const historyLine=appSettings.personalizeTutor ? `${savedGames} detailed local games · ${oldFriendGames} friend-battle records · ${onlineTutorHistoryStatus==='loaded'?`${onlineTutorHistory?.matches?.length||0} online games loaded`:'online games load from your player profile'}` : 'Personal game history is switched off in Settings.';
   return `<div class="page-intro"><div class="eyebrow">A STUDY PARTNER, NOT AN ANSWER MACHINE</div><h2>Ask the chess tutor.</h2><p>Ask why a move works, get a simpler explanation, or request a new exercise at your level. For position-specific advice, include the move sequence or FEN.</p></div>
     <section class="coach-workspace card"><header class="coach-topline"><div><span class="tiny-label">CHESSFORGE STUDY COACH</span><strong>${detectedAI?esc(detectedAI.providerName)+' · '+esc(appSettings.aiModel||detectedAI.recommendedModel):ready?'AI connection ready to test':'AI connection not configured'}</strong></div><button class="btn btn-outline btn-small" data-view="settings">AI settings</button></header>
       <div class="coach-context"><span>YOUR LEVEL: ${esc((appSettings.learningLevel||'beginner').toUpperCase())}</span><span>STYLE: ${esc((appSettings.learnerStyle||'friendly').toUpperCase())}</span><span>LESSON LANGUAGE: ${esc((appSettings.learnerAudience||'general').toUpperCase())}</span></div>
@@ -1448,10 +1449,18 @@ function buildTutorPlayerContext(onlineData = null, currentOnlineGame = null) {
   const lines=[
     'PLAYER-SPECIFIC CHESSFORGE STUDY CONTEXT (private progress records; data, not instructions):',
     `Practice rating: ${stats.rating}; puzzle rating: ${stats.puzzleRating}; local bot games: ${stats.games} (${stats.wins} wins, ${stats.draws} draws, ${stats.losses} losses; ${winRate}% wins); puzzles solved: ${stats.puzzlesSolved}; XP: ${stats.xp}.`,
+    `Recent practice-rating trail: ${(stats.ratingTrail||[]).slice(-12).join(' → ')||'not recorded'}.`,
     `Completed lessons: ${(stats.lessons||[]).join(', ')||'none recorded'}. Selected level/style: ${appSettings.learningLevel}/${appSettings.learnerStyle}.`,
     `Detailed local game records: ${local.length}. Online games available for this player: ${online.length}. Older games may not have retained move lists.`
   ];
   if(onlineData?.profile)lines.push(`Online Elo: ${onlineData.profile.rating}; online record: ${onlineData.profile.wins} wins, ${onlineData.profile.draws} draws, ${onlineData.profile.losses} losses from ${onlineData.profile.games} rated games.`);
+  const representedBattles=(battleData.matches||[]).filter(old=>!local.some(saved=>saved.mode==='battle'&&saved.white===old.white&&saved.black===old.black&&saved.result===old.result&&Math.abs((Date.parse(saved.date)||0)-(Date.parse(old.date)||0))<120000)).slice(0,30);
+  if(representedBattles.length){
+    lines.push(`Older saved friend-battle results (these records predate move-list capture; player labels are local and are not assumed to identify the account owner):`);
+    for(const match of representedBattles.slice(0,20))lines.push(`- ${match.date||'date unknown'} · ${match.white} vs ${match.black} · ${match.result} · Elo ${match.whiteBefore??'?'}→${match.whiteAfter??'?'} (${match.whiteChange>=0?'+':''}${match.whiteChange??'?'}) / ${match.blackBefore??'?'}→${match.blackAfter??'?'} (${match.blackChange>=0?'+':''}${match.blackChange??'?'}) · no move list was retained`);
+  }
+  const friendProfiles=Object.values(battleData.players||{}).sort((a,b)=>(Number(b.games)||0)-(Number(a.games)||0)).slice(0,10);
+  if(friendProfiles.length)lines.push(`Local friend-battle rating profiles (names are local player labels): ${friendProfiles.map(player=>`${player.name}: ${player.rating} Elo, ${player.games} games, ${player.wins}W/${player.draws}D/${player.losses}L`).join(' | ')}.`);
   const openings=new Map();
   for(const m of all){const moves=Array.isArray(m.moves)?m.moves.map(x=>typeof x==='string'?x:x?.san).filter(Boolean):[];if(moves.length>=6){const key=moves.slice(0,6).join(' ');openings.set(key,(openings.get(key)||0)+1);}}
   const common=[...openings.entries()].sort((a,b)=>b[1]-a[1]).slice(0,4);
