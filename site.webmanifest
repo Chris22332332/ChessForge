@@ -1,0 +1,15 @@
+{
+  "name": "ChessForge Chess Club",
+  "short_name": "ChessForge",
+  "description": "Play chess online, train, study and improve.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#ece9e1",
+  "theme_color": "#29372f",
+  "icons": [
+    { "src": "/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any maskable" },
+    { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" },
+    { "src": "/favicon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+  ]
+}

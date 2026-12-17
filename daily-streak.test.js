@@ -1,0 +1,20 @@
+import assert from 'node:assert/strict';
+import { localDateKey, summarizeDailyActivity, recordDailyActivity, getDailyPuzzleIndex } from './daily-streak.js';
+
+assert.equal(localDateKey(new Date(2026, 11, 15, 12)), '2026-12-15', 'local date keys are stable and zero-padded');
+assert.deepEqual(summarizeDailyActivity({}, '2026-12-15'), { currentStreak: 0, bestStreak: 0, lastActiveDate: '' });
+const fourDays = { '2026-12-12': 1, '2026-12-13': 3, '2026-12-14': 1, '2026-12-15': 2 };
+assert.equal(summarizeDailyActivity(fourDays, '2026-12-15').currentStreak, 4, 'consecutive study days form a four-day streak');
+assert.equal(summarizeDailyActivity(fourDays, '2026-12-16').currentStreak, 4, 'yesterday activity preserves the current streak');
+assert.equal(summarizeDailyActivity(fourDays, '2026-12-17').currentStreak, 0, 'a two-day gap ends the current streak');
+const recovered = recordDailyActivity({ '2026-12-10': 1, '2026-12-11': 1 }, '2026-12-15');
+assert.equal(recovered.currentStreak, 1, 'new activity after a gap starts a fresh streak');
+assert.equal(recovered.bestStreak, 2, 'historical best streak is preserved');
+const sameDay = recordDailyActivity(recovered.dayCounts, '2026-12-15');
+assert.equal(sameDay.currentStreak, 1, 'multiple activities on one day count as one streak day');
+assert.equal(sameDay.dayCounts['2026-12-15'], 2, 'daily activity count still records multiple actions');
+assert.ok(getDailyPuzzleIndex(5, '2026-12-15') >= 0 && getDailyPuzzleIndex(5, '2026-12-15') < 5, 'daily challenge index stays in range');
+assert.equal(getDailyPuzzleIndex(0, '2026-12-15'), 0, 'empty puzzle collections safely fall back to index zero');
+assert.equal(getDailyPuzzleIndex(5, '2026-12-15'), getDailyPuzzleIndex(5, '2026-12-15'), 'the same local date always selects the same daily puzzle');
+assert.notEqual(getDailyPuzzleIndex(5, '2026-12-15'), getDailyPuzzleIndex(5, '2026-12-16'), 'the daily puzzle rotates on the next local date');
+console.log('Daily progress tests passed: local day keys, consecutive streaks, gap resets, best streak preservation, multiple same-day actions, and deterministic daily puzzle selection.');
