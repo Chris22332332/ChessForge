@@ -146,9 +146,13 @@ assert.match(get('#view-root').innerHTML,/auto-flip/,'friend mode exposes the au
 clickAction('start-configured');
 clickBoard('play','e2');clickBoard('play','e4');
 assert.match(get('#view-root').innerHTML,/Player 2 to move/,'friend mode hands the turn to Player 2');
+assert.match(get('#view-root').innerHTML,/data-bottom-color="black"/,'the board faces Black after White moves');
+assert.match(get('#view-root').innerHTML,/Board facing Player 2\. Pass the laptop or tablet to them\./,'pass-and-play explains the device handoff');
 assert.match(get('#view-root').innerHTML,/data-sq="h1"/,'the full board still renders all 64 squares');
 assert.match(get('#view-root').innerHTML,/Board only/,'play screen offers board-only fullscreen');
 assert.match(source,/id=\"play-board-focus\"/,'Play board has a stable fullscreen target');
+assert.match(source,/settleMoveAnimationOnViewportChange/,'rotating or resizing a device safely completes an in-flight move');
+assert.match(source,/syncHotSeatBoardOrientation/,'hot-seat board direction is synchronized to the active color');
 console.log('App smoke tests passed: all pages, lessons, AI tutor, local play, battle and fullscreen, plus live spectator gallery, private room visibility control, tournament cards, pairings, and quick-reaction chat.');
 
 // Friend battles are a separate, rated, no-hints mode with real Elo updates.
@@ -165,6 +169,7 @@ assert.match(get('#view-root').innerHTML,/Alex/,'battle shows White player');
 assert.match(get('#view-root').innerHTML,/Jordan/,'battle shows Black player');
 assert.match(get('#view-root').innerHTML,/NO HINTS/,'battle is explicitly no-hints');
 assert.match(get('#view-root').innerHTML,/NOW MOVING/,'battle prominently labels the active turn');
+assert.match(get('#view-root').innerHTML,/data-bottom-color="white"/,'White starts with White at the bottom');
 assert.match(get('#view-root').innerHTML,/Alex to move/,'White is clearly identified as the first player');
 assert.match(get('#view-root').innerHTML,/Opening move · White moves first/,'battle explains who opens the game');
 assert.match(get('#view-root').innerHTML,/data-board="battle"/,'battle has its own board interaction surface');
@@ -189,12 +194,18 @@ assert.ok(!document.body.classes.has('chess-battle-board-fullscreen'),'leaving b
 clickAction('battle-toggle-rotation');clickAction('battle-toggle-rotation');
 const boardFirstSquare=()=>get('#view-root').innerHTML.match(/data-board="battle" data-sq="([a-h][1-8])"/)?.[1];
 assert.match(get('#view-root').innerHTML,/Jordan to move/,'battle hands the turn to Black');
+assert.match(get('#view-root').innerHTML,/data-bottom-color="black"/,'Black is explicitly at the bottom after White moves');
+assert.match(get('#view-root').innerHTML,/PASS DEVICE/,'battle shows a dedicated device handoff prompt');
+assert.match(get('#view-root').innerHTML,/Pass to Jordan/,'battle identifies the next player by name');
+assert.match(get('#view-root').innerHTML,/Hand over the laptop or tablet/,'battle explains what to do after the board rotates');
 assert.match(get('#view-root').innerHTML,/Alex played e4/,'battle identifies who made the previous move');
 assert.match(get('#view-root').innerHTML,/white-san[^>]*><small>W<\/small>e4/,'battle move history identifies White moves separately');
 assert.equal(boardFirstSquare(),'h1','battle board rotates 180 degrees after White moves so Black sees their pieces at the bottom');
 assert.ok(get('#view-root').innerHTML.indexOf('battle-player-white')<get('#view-root').innerHTML.indexOf('battle-player-black'),'player strips follow the rotated board so the active player is at the bottom');
 assert.ok(get('#view-root').innerHTML.includes('Jordan</strong><small>BLACK'),'Black player is shown on the bottom side after White moves');
 clickBoard('battle','e7');clickBoard('battle','e5');
+assert.match(get('#view-root').innerHTML,/data-bottom-color="white"/,'the board faces White again after Black moves');
+assert.match(get('#view-root').innerHTML,/Pass to Alex/,'the device handoff returns to White');
 assert.equal(boardFirstSquare(),'a8','board rotates back after Black moves so White is at the bottom');
 assert.ok(get('#view-root').innerHTML.indexOf('battle-player-black')<get('#view-root').innerHTML.indexOf('battle-player-white'),'player strips return to the White-bottom layout for White’s turn');
 clickBoard('battle','g1');clickBoard('battle','f3');

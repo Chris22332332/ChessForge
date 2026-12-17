@@ -765,3 +765,63 @@ body.chess-battle-board-fullscreen #battle-board-focus .board-focus-exit {
   #play-board-focus:fullscreen .board-frame,
   #battle-board-focus:fullscreen .board-frame {width:min(100%,calc(100vw - 20px),calc(100dvh - 24px)) !important}
 }
+
+
+/* Hot-seat board polish: stable piece glyphs and square sizing on tablets and rotated screens. */
+.chess-board .square {
+  touch-action:manipulation;
+  -webkit-tap-highlight-color:transparent;
+}
+.chess-board .square .piece {
+  display:block;
+  font-family:"Segoe UI Symbol","Apple Symbols","Noto Sans Symbols 2","Arial Unicode MS","DejaVu Sans",serif !important;
+  font-variant-emoji:text;
+  font-synthesis:none;
+  font-weight:400;
+  line-height:1;
+  pointer-events:none;
+  text-rendering:geometricPrecision;
+}
+.battle-board-zone .chess-board .square .piece {
+  font-size:clamp(26px,5.8vw,58px);
+}
+.battle-player-strip.is-active {
+  border-color:#869978;
+  background:#e9eee5;
+  box-shadow:inset 4px 0 0 #637c5c;
+}
+.battle-turn-line.is-handoff {
+  min-height:58px;
+  padding:9px 12px;
+  border:1px solid #d2ddc9;
+  border-left:4px solid #708c63;
+  background:#eef2e9;
+  color:#2e4031;
+}
+.battle-turn-line.is-handoff .battle-turn-kicker {
+  color:#5d7753;
+}
+.battle-turn-line.is-handoff .battle-turn-primary>strong {
+  color:#2d4a31;
+}
+.battle-rotation-toggle:disabled {
+  cursor:wait;
+  opacity:.55;
+}
+@media(max-width:760px) {
+  .battle-board-zone .chess-board .square .piece {
+    font-size:clamp(25px,7vw,54px);
+  }
+}
+@media(orientation:landscape) and (max-height:560px) {
+  .battle-stage:not(:fullscreen) {
+    min-height:0;
+    padding:7px 10px;
+  }
+  .battle-stage:not(:fullscreen) .battle-main {
+    max-width:min(100%,calc(100dvh - 40px));
+  }
+  .battle-stage:not(:fullscreen) .battle-board-zone .board-frame {
+    width:min(100%,calc(100dvh - 170px));
+  }
+}

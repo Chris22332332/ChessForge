@@ -55,3 +55,24 @@ console.log('Additional tests passed: Fool’s Mate, stalemate, pinned-piece leg
 const castleThroughCheck=parseFen('4k3/8/b7/8/8/8/8/4K2R w K - 0 1');
 assert.equal(findLegalMove(castleThroughCheck,'e1g1'),null,'king may not castle through an attacked square');
 console.log('Castling-through-check test passed.');
+
+
+// Special-move regressions used by the friend-battle move flow.
+const blackCastle=parseFen('4k2r/8/8/8/8/8/8/4K3 b k - 0 1');
+const blackCastleMove=findLegalMove(blackCastle,'e8g8');
+assert.ok(blackCastleMove,'Black kingside castling is legal when the path is clear');
+const blackCastled=applyMove(blackCastle,blackCastleMove);
+assert.equal(blackCastled.board[6],'k','Black king lands on g8 after castling');
+assert.equal(blackCastled.board[5],'r','Black rook moves to f8 after castling');
+assert.equal(moveSan(blackCastle,blackCastleMove),'O-O','Black castling notation is correct');
+
+const pinnedEnPassant=parseFen('k7/8/8/K4Ppr/8/8/8/8 w - g6 0 1');
+assert.equal(findLegalMove(pinnedEnPassant,'f5g6'),null,'en passant cannot expose the moving side king to a rook');
+
+const underPromotion=parseFen('4k3/P7/8/8/8/8/8/4K3 w - - 0 1');
+for (const suffix of ['q','r','b','n']) {
+  assert.ok(findLegalMove(underPromotion,`a7a8${suffix}`),`promotion to ${suffix} remains selectable`);
+}
+const promotedKnight=applyMove(underPromotion,findLegalMove(underPromotion,'a7a8n'));
+assert.equal(promotedKnight.board[0],'N','underpromotion replaces the pawn with the selected knight');
+console.log('Friend-battle special-move regressions passed: Black castling, pinned en-passant safety, and all four promotions.');

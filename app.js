@@ -680,7 +680,7 @@ function runPendingMoveAnimation() {
     overlay.textContent = record.glyph;
     Object.assign(overlay.style, {
       position:'fixed', left:`${startX}px`, top:`${startY}px`, width:`${record.rect.width}px`, height:`${record.rect.height}px`,
-      display:'grid', placeItems:'center', transform:'translate(-50%,-50%)', fontFamily:'DejaVu Sans, Segoe UI Symbol, serif',
+      display:'grid', placeItems:'center', transform:'translate(-50%,-50%)', fontFamily:'Segoe UI Symbol, Apple Symbols, Noto Sans Symbols 2, Arial Unicode MS, DejaVu Sans, serif',
       fontSize:`${Math.min(record.rect.width * 0.83, 92)}px`, lineHeight:'1', zIndex:'2147483001', pointerEvents:'none',
       color: record.glyph && /[♙♖♘♗♕♔]/u.test(record.glyph) ? '#fffdf5' : '#252b27',
       textShadow:'0 1px 2px #25282066', willChange:'transform'
@@ -695,7 +695,7 @@ function runPendingMoveAnimation() {
         { transform:finalTransform }
       ], { duration:pending.duration, easing:'cubic-bezier(.2,.72,.26,1)', fill:'both' });
     } else {
-      overlay.style.transition = `transform ${pending.duration}ms linear`;
+      overlay.style.transition = `transform ${pending.duration}ms cubic-bezier(.2,.72,.26,1)`;
       const beginFallback = () => { overlay.style.transform = finalTransform; };
       if (typeof requestAnimationFrame === 'function') requestAnimationFrame(beginFallback);
       else setTimeout(beginFallback, 20);
@@ -714,6 +714,26 @@ function runPendingMoveAnimation() {
   const finished = animations.map(({ animation }) => animation?.finished?.catch?.(() => null) || new Promise(resolve => setTimeout(resolve, pending.duration + 40)));
   Promise.all(finished).then(() => finishMoveAnimation(sequence));
 }
+function settleMoveAnimationOnViewportChange() {
+  if (activeMoveAnimation) {
+    finishMoveAnimation(activeMoveAnimation.sequence);
+    return;
+  }
+  const pending = pendingMoveAnimation;
+  if (!pending) return;
+  pendingMoveAnimation = null;
+  if (pending.gameRef !== game) return;
+  game.moveAnimating = false;
+  if (pending.flipTo !== null && (game.mode === 'local' || game.mode === 'battle') && game.autoFlip) game.orientation = pending.flipTo;
+  syncHotSeatBoardOrientation();
+  render();
+  if (page === 'play') maybeBotMove();
+}
+if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+  window.addEventListener('resize', settleMoveAnimationOnViewportChange, { passive:true });
+  window.addEventListener('orientationchange', settleMoveAnimationOnViewportChange, { passive:true });
+}
+
 function cancelMoveAnimation() {
   pendingMoveAnimation = null;
   if (activeMoveAnimation) {
@@ -728,7 +748,7 @@ function makeGame(options = {}) {
   const pos = options.position || initialState();
   return {
     mode: options.mode || 'bot', botElo: options.botElo || 800, humanColor: options.humanColor || 1,
-    orientation: options.mode === 'local' ? 1 : (options.humanColor || 1), whiteName: options.whiteName || 'Player 1', blackName: options.blackName || 'Player 2',
+    orientation: options.orientation === -1 ? -1 : (options.orientation === 1 ? 1 : (options.mode === 'local' ? 1 : (options.humanColor || 1))), whiteName: options.whiteName || 'Player 1', blackName: options.blackName || 'Player 2',
     autoFlip: options.autoFlip !== false, history: [pos], moves: [], selected: null, pendingPromotion: null,
     hint: null, botThinking: false, moveAnimating: false, completed: false, result: null, resultTitle: '',
     claim: '', started: false, guided: options.guided || null, rated: options.rated !== false, battleRatingChange: null
@@ -736,6 +756,12 @@ function makeGame(options = {}) {
 }
 function makeAnalysis(position = initialState()) { return { position, history: [position], moves: [], selected: null, hint: null, best: [], fenInput: toFen(position) }; }
 const currentPosition = () => game.history[game.history.length - 1];
+const turnFacingOrientation = (position = currentPosition()) => position.turn === 1 ? 1 : -1;
+function syncHotSeatBoardOrientation() {
+  if ((game.mode === 'local' || game.mode === 'battle') && game.autoFlip && !game.moveAnimating) {
+    game.orientation = turnFacingOrientation();
+  }
+}
 const puzzlePosition = () => puzzleSession?.history[puzzleSession.history.length - 1];
 const analysisPosition = () => analysis.history[analysis.history.length - 1];
 const currentBot = () => BOT_LEVELS.find(x => x.elo === game.botElo) || BOT_LEVELS[1];
@@ -771,6 +797,7 @@ function updateHeader() {
 }
 function render() {
   applyAppSettings();
+  syncHotSeatBoardOrientation();
   updateHeader();
   // Never replace the element currently in the Fullscreen top layer. Doing so exits
   // browser fullscreen on the next chess move. Update only its contents instead.
@@ -837,7 +864,8 @@ function renderBoard(position, { id = 'play', orientation = 1, selected = null, 
       cells += `<button class="${classes.join(' ')}" data-board="${id}" data-sq="${indexToSquare(i)}" aria-label="${label}" ${interactive ? '' : 'disabled tabindex="-1"'}>${coordinateRank}${coordinateFile}${marker}${glyph}</button>`;
     }
   }
-  return `<div class="board-frame ${extraClass}"><div class="chess-board" role="group" aria-label="Chess board">${cells}</div></div>`;
+  const bottomColor = orientation === 1 ? 'white' : 'black';
+  return `<div class="board-frame ${extraClass}"><div class="chess-board" data-orientation="${orientation}" data-bottom-color="${bottomColor}" role="group" aria-label="Chess board, ${bottomColor} at bottom">${cells}</div></div>`;
 }
 function pieceName(piece) { return ({p:'pawn',n:'knight',b:'bishop',r:'rook',q:'queen',k:'king'})[piece.toLowerCase()] || 'piece'; }
 
@@ -918,7 +946,7 @@ function renderPlay() {
   const moveInProgress = Boolean(game.moveAnimating && lastGameMove);
   const displayedMoverColor = moveInProgress ? (lastGameMove.side === 1 ? 'White' : 'Black') : activeColorName;
   const turnHeadline = game.completed ? `${game.resultTitle}` : moveInProgress ? `${lastMoveBy}'s move in progress` : isBot ? (botTurn ? `${currentBot().name} is thinking` : 'Your turn') : `${activePlayerName} to move`;
-  const turnSubline = game.completed ? (status.detail || game.resultTitle) : moveInProgress ? `Showing ${displayedMoverColor.toLowerCase()} ${lastGameMove.san} · Next: ${activePlayerName} after animation` : isBot ? `${botTurn ? 'Wait for the reply' : `You are playing ${activeColorName}`} · Move ${pos.fullmove}` : `${game.autoFlip ? `Board facing ${activePlayerName}. Pass the computer over.` : `Pass the computer to ${activePlayerName}.`} · Move ${pos.fullmove}`;
+  const turnSubline = game.completed ? (status.detail || game.resultTitle) : moveInProgress ? `Showing ${displayedMoverColor.toLowerCase()} ${lastGameMove.san} · Next: ${activePlayerName} after animation` : isBot ? `${botTurn ? 'Wait for the reply' : `You are playing ${activeColorName}`} · Move ${pos.fullmove}` : `${game.autoFlip ? `Board facing ${activePlayerName}. Pass the laptop or tablet to them.` : `Pass the laptop or tablet to ${activePlayerName}.`} · Move ${pos.fullmove}`;
   const lastMoveText = lastGameMove ? `${lastMoveBy} played ${lastGameMove.san}` : 'Starting position · White moves first';
   const coach = game.completed ? 'Game finished. Review the move list or open the analysis board to study the position.' : game.moves.length ? `Last move: ${game.moves[game.moves.length-1].san}. Before you reply, check whether the move created a threat or left something undefended.` : 'Before every move, ask: what is attacked, what is defended, and what could my opponent do next?';
   const full = document.fullscreenElement === $('#play-board-focus');
@@ -944,7 +972,7 @@ function renderPlay() {
         </section>
         <aside class="game-side">
           <section class="card side-card move-card"><h3>Move history <span class="muted" style="font:500 9px 'DM Mono',monospace;margin-left:5px">${game.moves.length} MOVES</span></h3><div class="move-list">${moveRows.length?moveRows.join(''):'<div class="empty">Your moves will appear here.</div>'}</div><div class="divider"></div><div class="tiny-label">CAPTURED BY WHITE</div><div class="captured-row">${capturedPieces(1)}</div><div class="tiny-label" style="margin-top:8px">CAPTURED BY BLACK</div><div class="captured-row">${capturedPieces(-1)}</div></section>
-          <section class="card side-card"><h3>Game tools</h3><div class="coach-message"><strong>COACH'S NOTE</strong>${esc(game.botThinking?'Take a moment to look at the whole board. Your opponent is choosing a move.':coach)}</div><div class="game-controls" style="margin-top:12px"><button class="btn btn-soft btn-small" data-action="hint" ${game.completed||botTurn?'disabled':''}>✦ Hint</button><button class="btn btn-ghost btn-small" data-action="undo" ${game.moves.length===0||game.completed?'disabled':''}>↶ Undo</button><button class="btn btn-ghost btn-small" data-action="flip">⇅ Flip board</button><button class="btn btn-ghost btn-small" data-action="claim-draw" ${!status.canClaimThreefold&&!status.canClaimFifty?'disabled':''}>½ Claim draw</button><button class="btn btn-outline btn-small wide" data-action="analysis-from-game">Open analysis board →</button><button class="btn btn-ghost btn-small wide" data-action="copy-pgn">Copy game PGN</button><button class="btn btn-danger btn-small wide" data-action="resign" ${game.completed?'disabled':''}>Resign game</button></div></section>
+          <section class="card side-card"><h3>Game tools</h3><div class="coach-message"><strong>COACH'S NOTE</strong>${esc(game.botThinking?'Take a moment to look at the whole board. Your opponent is choosing a move.':coach)}</div><div class="game-controls" style="margin-top:12px"><button class="btn btn-soft btn-small" data-action="hint" ${game.completed||botTurn?'disabled':''}>✦ Hint</button><button class="btn btn-ghost btn-small" data-action="undo" ${game.moves.length===0||game.completed?'disabled':''}>↶ Undo</button><button class="btn btn-ghost btn-small" data-action="flip" ${game.moveAnimating || (game.mode==='local' && game.autoFlip) ? 'disabled' : ''}>⇅ Flip board</button><button class="btn btn-ghost btn-small" data-action="claim-draw" ${!status.canClaimThreefold&&!status.canClaimFifty?'disabled':''}>½ Claim draw</button><button class="btn btn-outline btn-small wide" data-action="analysis-from-game">Open analysis board →</button><button class="btn btn-ghost btn-small wide" data-action="copy-pgn">Copy game PGN</button><button class="btn btn-danger btn-small wide" data-action="resign" ${game.completed?'disabled':''}>Resign game</button></div></section>
         </aside>
       </div>
     </section>`;
@@ -1018,18 +1046,19 @@ function renderBattleGame() {
       <div><span>${esc(game.blackName)}</span><strong>${game.battleRatingChange.black.before} → ${game.battleRatingChange.black.after}</strong><em class="${game.battleRatingChange.black.change>=0?'up':'down'}">${game.battleRatingChange.black.change>=0?'+':''}${game.battleRatingChange.black.change}</em></div>
     </div>` : game.rated ? '<p class="battle-result-note">Both players’ Elo ratings update when the match ends.</p>' : '<p class="battle-result-note">Casual match · ratings are unchanged.</p>';
   const resultMessage = game.completed ? (game.result==='1/2-1/2'?'Draw':`${game.result==='1-0'?game.whiteName:game.blackName} wins`) : `${turnName} to move`;
+  const handoffReady = game.autoFlip && game.moves.length > 0 && !moveInProgress && !game.completed;
   return `
     <section id="battle-stage" class="battle-stage" aria-label="Chess friend battle" tabindex="-1">
-      <div class="battle-toolbar"><div class="battle-wordmark"><span>♞</span><div><strong>CHESSFORGE</strong><small>FRIEND BATTLE</small></div></div><div class="battle-toolbar-right"><span class="battle-match-type">${game.rated?'RATED ELO MATCH':'CASUAL MATCH'} · NO HINTS</span><button class="btn btn-outline btn-small battle-rotation-toggle" data-action="battle-toggle-rotation" aria-pressed="${game.autoFlip?'true':'false'}">${game.autoFlip?'↻ Rotate each turn · ON':'↻ Rotate each turn · OFF'}</button><button class="btn btn-outline btn-small battle-fullscreen-trigger" data-action="battle-fullscreen" aria-label="Enter board-only fullscreen">⛶ Board only</button><button class="btn btn-outline btn-small battle-exit-fullscreen" data-action="battle-exit-fullscreen" aria-label="Exit fullscreen">Exit fullscreen ✕</button><button class="btn btn-ghost btn-small" data-action="battle-back">Leave match</button></div></div>
+      <div class="battle-toolbar"><div class="battle-wordmark"><span>♞</span><div><strong>CHESSFORGE</strong><small>FRIEND BATTLE</small></div></div><div class="battle-toolbar-right"><span class="battle-match-type">${game.rated?'RATED ELO MATCH':'CASUAL MATCH'} · NO HINTS</span><button class="btn btn-outline btn-small battle-rotation-toggle" data-action="battle-toggle-rotation" aria-pressed="${game.autoFlip?'true':'false'}" ${game.moveAnimating?'disabled':''}>${game.autoFlip?'↻ Face active player · ON':'↻ Face active player · OFF'}</button><button class="btn btn-outline btn-small battle-fullscreen-trigger" data-action="battle-fullscreen" aria-label="Enter board-only fullscreen">⛶ Board only</button><button class="btn btn-outline btn-small battle-exit-fullscreen" data-action="battle-exit-fullscreen" aria-label="Exit fullscreen">Exit fullscreen ✕</button><button class="btn btn-ghost btn-small" data-action="battle-back">Leave match</button></div></div>
       <div class="battle-main">
         ${topStrip}
         <div id="battle-board-focus" class="battle-board-zone">${renderBattleBoardFocusInner()}</div>
         ${bottomStrip}
-        <div class="battle-turn-line ${displayedTurnSide===1?'white-turn':'black-turn'} ${status.check?'is-check':''} ${game.moveAnimating?'is-animating':''}" aria-live="polite"><div class="battle-turn-primary"><span class="battle-turn-kicker">${game.completed?'MATCH RESULT':moveInProgress?'MOVE IN PROGRESS':'NOW MOVING'}</span><strong>${esc(game.completed?resultMessage:moveInProgress?`${displayedTurnName} is moving`:`${turnName} to move`)}</strong><small>${game.completed?'Game complete':moveInProgress?`${displayedTurnColor} · Move ${pos.fullmove} · Passing turn to ${turnName}`:`${turnColor} · Move ${pos.fullmove}${status.check?' · CHECK — respond to the attack':''}`}</small></div><div class="battle-turn-last"><span>LAST MOVE</span><b>${esc(lastBattleText)}</b></div></div>
+        <div class="battle-turn-line ${displayedTurnSide===1?'white-turn':'black-turn'} ${status.check?'is-check':''} ${game.moveAnimating?'is-animating':''} ${handoffReady?'is-handoff':''}" aria-live="polite"><div class="battle-turn-primary"><span class="battle-turn-kicker">${game.completed?'MATCH RESULT':moveInProgress?'MOVE IN PROGRESS':handoffReady?'PASS DEVICE':'NOW MOVING'}</span><strong>${esc(game.completed?resultMessage:moveInProgress?`${displayedTurnName} is moving`:handoffReady?`Pass to ${turnName}`:`${turnName} to move`)}</strong><small>${game.completed?'Game complete':moveInProgress?`${displayedTurnColor} · Move ${pos.fullmove} · Passing turn to ${turnName}`:handoffReady?`The board is now facing ${turnName} (${turnColor}). Hand over the laptop or tablet, then make your move.`:`${turnColor} · Move ${pos.fullmove}${status.check?' · CHECK — respond to the attack':''}`}</small></div><div class="battle-turn-last"><span>LAST MOVE</span><b>${esc(lastBattleText)}</b></div></div>
         <div class="battle-compact-moves">${battleMovePairs.length?battleMovePairs.slice(-8).join(''):'<span class="battle-opening-note">Move 1 · White makes the first move. Black replies after White.</span>'}</div>
         ${game.completed?`<section class="battle-result-panel"><div><span class="tiny-label">MATCH RESULT</span><h3>${esc(resultMessage)}</h3><p>${esc(game.resultTitle)} · ${esc(game.result||'')}</p></div>${ratingLine}<button class="btn btn-dark btn-small" data-action="battle-back">Back to battle lobby</button></section>`:''}
       </div>
-      <div class="battle-controls"><button class="btn btn-outline btn-small" data-action="battle-agree-draw" ${game.completed?'disabled':''}>½ Agree to a draw</button><span>Fixed color identities · no hints · no takebacks</span><button class="btn btn-danger btn-small" data-action="battle-resign" ${game.completed?'disabled':''}>Resign</button></div>
+      <div class="battle-controls"><button class="btn btn-outline btn-small" data-action="battle-agree-draw" ${game.completed||game.moveAnimating?'disabled':''}>½ Agree to a draw</button><span>Fixed color identities · no hints · no takebacks</span><button class="btn btn-danger btn-small" data-action="battle-resign" ${game.completed||game.moveAnimating?'disabled':''}>Resign</button></div>
     </section>`;
 }
 
@@ -1688,7 +1717,7 @@ function handleAction(action, el) {
     case 'start-battle': startBattle($('#battle-white-name')?.value||battleSetup.whiteName,$('#battle-black-name')?.value||battleSetup.blackName,$('#battle-rated')?.checked ?? battleSetup.rated,$('#battle-rotate')?.checked ?? battleSetup.rotateBoard); break;
     case 'battle-fullscreen': toggleBattleFullscreen(); break;
     case 'exit-board-fullscreen': if(document.fullscreenElement)document.exitFullscreen().catch(()=>{}); break;
-    case 'battle-toggle-rotation': game.autoFlip=!game.autoFlip; battleSetup.rotateBoard=game.autoFlip; game.orientation=game.autoFlip?(currentPosition().turn===1?1:-1):1; render(); break;
+    case 'battle-toggle-rotation': if(game.moveAnimating)return; game.autoFlip=!game.autoFlip; battleSetup.rotateBoard=game.autoFlip; game.orientation=game.autoFlip?turnFacingOrientation():1; render(); break;
     case 'battle-exit-fullscreen': if(document.fullscreenElement)document.exitFullscreen().catch(()=>{}); else document.body?.classList?.remove('chess-battle-fullscreen'); break;
     case 'battle-back': leaveBattle(); break;
     case 'battle-resign': if(!game.completed && confirm(`${currentPosition().turn===1?game.whiteName:game.blackName}, resign this game?`)){resignGame();render();} break;
@@ -1699,7 +1728,7 @@ function handleAction(action, el) {
       const best=getBestMoves(currentPosition(),1,1)[0];game.hint=best?.move||null;game.selected=null;render();if(best)toast(`Try ${moveSan(currentPosition(),best.move)}. Think about why it works.`);break;
     }
     case 'undo': undoGame();break;
-    case 'flip': game.orientation*=-1;render();break;
+    case 'flip': if(!game.moveAnimating && !(game.mode==='local' && game.autoFlip)){game.orientation*=-1;render();}break;
     case 'resign': resignGame();break;
     case 'claim-draw': claimDraw();break;
     case 'start-puzzles': startPuzzle(0);break;
