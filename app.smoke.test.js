@@ -193,7 +193,7 @@ assert.ok(!document.body.classes.has('chess-battle-board-fullscreen'),'leaving b
 // Synchronize the mock DOM after exiting; in a browser the retained node remains in the view root.
 clickAction('battle-toggle-rotation');clickAction('battle-toggle-rotation');
 const boardFirstSquare=()=>get('#view-root').innerHTML.match(/data-board="battle" data-sq="([a-h][1-8])"/)?.[1];
-assert.match(get('#view-root').innerHTML,/Jordan to move/,'battle hands the turn to Black');
+assert.match(get('#view-root').innerHTML,/Pass to Jordan/,'battle hands the device and turn to Black');
 assert.match(get('#view-root').innerHTML,/data-bottom-color="black"/,'Black is explicitly at the bottom after White moves');
 assert.match(get('#view-root').innerHTML,/PASS DEVICE/,'battle shows a dedicated device handoff prompt');
 assert.match(get('#view-root').innerHTML,/Pass to Jordan/,'battle identifies the next player by name');
