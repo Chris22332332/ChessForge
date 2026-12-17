@@ -43,7 +43,21 @@ function safeProgress(input) {
     streak: clamp(stats.streak, 0, 10000), bestStreak: clamp(stats.bestStreak, 0, 10000), xp: clamp(stats.xp, 0, 100000000),
     lessons: [...new Set((Array.isArray(stats.lessons) ? stats.lessons : []).filter(x => typeof x === 'string' && /^[a-z0-9_-]{1,48}$/i.test(x)))].slice(0, 100),
     puzzlesSolved: clamp(stats.puzzlesSolved, 0, 1000000), dailyPuzzleDate: /^\d{4}-\d{2}-\d{2}$/.test(stats.dailyPuzzleDate || '') ? stats.dailyPuzzleDate : '',
-    dayCounts: {}, ratingTrail: (Array.isArray(stats.ratingTrail) ? stats.ratingTrail : []).slice(-120).map(n => clamp(n, 0, 4000))
+    dayCounts: {}, ratingTrail: (Array.isArray(stats.ratingTrail) ? stats.ratingTrail : []).slice(-120).map(n => clamp(n, 0, 4000)),
+    matchHistory: (Array.isArray(stats.matchHistory) ? stats.matchHistory : []).slice(0,60).filter(m => m && typeof m === 'object').map((m,index) => ({
+      id:String(m.id||`legacy-${index}`).replace(/[^a-zA-Z0-9_-]/g,'').slice(0,64), date:typeof m.date==='string'?m.date.slice(0,40):'',
+      mode:['bot','local','battle'].includes(m.mode)?m.mode:'local', rated:m.rated===true,
+      white:String(m.white||'White').replace(/[\\u0000-\\u001f<>]/g,'').slice(0,22), black:String(m.black||'Black').replace(/[\\u0000-\\u001f<>]/g,'').slice(0,22),
+      result:['1-0','0-1','1/2-1/2'].includes(m.result)?m.result:'*', title:String(m.title||'').replace(/[\\u0000-\\u001f<>]/g,'').slice(0,80),
+      botElo:clamp(m.botElo,0,4000), playerColor:['white','black'].includes(m.playerColor)?m.playerColor:'',
+      playerRatingBefore:m.playerRatingBefore===null||m.playerRatingBefore===undefined?null:clamp(m.playerRatingBefore,0,4000),
+      playerRatingAfter:m.playerRatingAfter===null||m.playerRatingAfter===undefined?null:clamp(m.playerRatingAfter,0,4000),
+      whiteRatingBefore:m.whiteRatingBefore===null||m.whiteRatingBefore===undefined?null:clamp(m.whiteRatingBefore,0,4000),
+      blackRatingBefore:m.blackRatingBefore===null||m.blackRatingBefore===undefined?null:clamp(m.blackRatingBefore,0,4000),
+      whiteRatingAfter:m.whiteRatingAfter===null||m.whiteRatingAfter===undefined?null:clamp(m.whiteRatingAfter,0,4000),
+      blackRatingAfter:m.blackRatingAfter===null||m.blackRatingAfter===undefined?null:clamp(m.blackRatingAfter,0,4000),
+      moves:(Array.isArray(m.moves)?m.moves:[]).slice(0,180).map(s=>String(s||'').replace(/[\\u0000-\\u001f]/g,'').slice(0,16)).filter(Boolean), finalFen:String(m.finalFen||'').slice(0,120)
+    }))
   };
   if (stats.dayCounts && typeof stats.dayCounts === 'object' && !Array.isArray(stats.dayCounts)) {
     for (const [day, count] of Object.entries(stats.dayCounts).slice(-400)) if (/^\d{4}-\d{2}-\d{2}$/.test(day)) cleanStats.dayCounts[day] = clamp(count, 0, 1000);
@@ -74,7 +88,7 @@ function safeProgress(input) {
   };
   const settings = {};
   for (const [key, allowed] of Object.entries(settingValues)) if (allowed.includes(input.settings?.[key])) settings[key] = input.settings[key];
-  for (const key of ['showCoordinates','showMoveHints']) if (typeof input.settings?.[key] === 'boolean') settings[key] = input.settings[key];
+  for (const key of ['showCoordinates','showMoveHints','personalizeTutor']) if (typeof input.settings?.[key] === 'boolean') settings[key] = input.settings[key];
   const clean = { stats: cleanStats, battleData: { players, matches }, settings };
   if (Buffer.byteLength(JSON.stringify(clean)) > 120 * 1024) throw new Error('Progress backup is too large.');
   return clean;

@@ -60,6 +60,8 @@ The Online Play lobby now has dedicated tabs for Quick Play, Create Room, Join R
 
 ### AI tutor
 
+The optional tutor can use the player's saved ChessForge game history, practice and puzzle ratings, local bot/friend game move lists, online match results and Elo changes, completed lessons, and the current board. Online match history is served only to the matching signed-in account or a guest holding its signed player token. Move histories for local games are saved from this version onward; older local games retain only the summary data that was already recorded. Online history is limited to the latest records retained by the service. The tutor's profile context can be switched off in AI Settings. When enabled, this game and learning context is included in the request sent to the selected AI provider, alongside the user's question.
+
 The optional tutor can connect to OpenAI, Anthropic, Google Gemini, Ollama, OpenRouter, Groq, Together AI, DeepSeek, Mistral, xAI, Cerebras, Fireworks AI, Perplexity, or a custom OpenAI-compatible endpoint. Model discovery is supported where the provider exposes a compatible models endpoint; a model ID can also be entered manually.
 
 Automatic detection only probes distinctive key formats. Generic or ambiguous keys require the user to select the provider or enter the compatible endpoint. This prevents ChessForge from sending an ambiguous key to unrelated services. Hosted custom endpoints must use HTTPS and public network addresses; local/private targets are blocked in production.

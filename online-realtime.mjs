@@ -165,7 +165,7 @@ export async function attachOnlineMultiplayer(server, options = {}) {
     };
   }
   async function persist() {
-    const payload = JSON.stringify({ version: 2, players: Object.fromEntries(players), tournaments: [...tournaments.values()].slice(-50), rooms: [...rooms.values()].filter(r => r.status !== 'finished' || Date.now() - r.updatedAt < 7 * 86400000).slice(-150).map(serializeRoom), matches: serviceStore.matches.slice(0, 100) });
+    const payload = JSON.stringify({ version: 2, players: Object.fromEntries(players), tournaments: [...tournaments.values()].slice(-50), rooms: [...rooms.values()].filter(r => r.status !== 'finished' || Date.now() - r.updatedAt < 7 * 86400000).slice(-150).map(serializeRoom), matches: serviceStore.matches.slice(0, 300) });
     saveChain = saveChain.then(async () => {
       await fs.mkdir(dataDir, { recursive: true });
       const temp = `${dataFile}.${process.pid}.tmp`;
@@ -188,7 +188,7 @@ export async function attachOnlineMultiplayer(server, options = {}) {
     }
     try {
       const raw = JSON.parse(await fs.readFile(dataFile, 'utf8'));
-      serviceStore.matches = Array.isArray(raw.matches) ? raw.matches.slice(0, 100) : [];
+      serviceStore.matches = Array.isArray(raw.matches) ? raw.matches.slice(0, 300) : [];
       for (const stored of (Array.isArray(raw.tournaments) ? raw.tournaments : []).slice(-50)) {
         if (!stored || !/^T[A-Z2-9]{6}$/.test(stored.id || '') || !Array.isArray(stored.players) || !Array.isArray(stored.rounds)) continue;
         tournaments.set(stored.id, { ...stored, players: stored.players.slice(0, MAX_TOURNAMENT_PLAYERS), scores: stored.scores && typeof stored.scores === 'object' ? stored.scores : {}, byes: stored.byes && typeof stored.byes === 'object' ? stored.byes : {}, colors: stored.colors && typeof stored.colors === 'object' ? stored.colors : {} });
@@ -516,12 +516,13 @@ export async function attachOnlineMultiplayer(server, options = {}) {
       whiteId: room.seats.white, blackId: room.seats.black,
       white: white?.name || 'White', black: black?.name || 'Black', result, title,
       rated: room.rated, whiteRating: white?.rating ?? null, blackRating: black?.rating ?? null,
+      timeControl: `${Math.round(room.baseMs/1000)}+${Math.round(room.incrementMs/1000)}`,
+      tournamentId: room.tournamentId || null, tournamentRound: room.tournamentRound || null,
+      moves: (room.moves || []).slice(-180).map(move => ({ ply:move.ply, number:move.number, side:move.side, san:String(move.san||'').slice(0,16), uci:String(move.uci||'').slice(0,5) })),
       ratingChange
     };
-    if (room.rated) {
-      const recent = serviceStore.matches;
-      recent.unshift(entry); serviceStore.matches = recent.slice(0, 100);
-    }
+    const recent = serviceStore.matches;
+    recent.unshift(entry); serviceStore.matches = recent.slice(0, 300);
     room.ratingChange = ratingChange; room.updatedAt = Date.now();
     const completedTournament = room.tournamentId ? recordTournamentResult(room, result) : null;
     if (room.disconnectTimer) clearTimeout(room.disconnectTimer);
@@ -848,6 +849,34 @@ export async function attachOnlineMultiplayer(server, options = {}) {
   return {
     deletePlayerData,
     async handleHttp(req, res, url) {
+      if (req.method === 'GET' && url.pathname === '/api/online/my-games') {
+        let playerId = null;
+        try { playerId = (await options.accountService?.getSessionFromRequest(req))?.playerId || null; } catch {}
+        if (!playerId) {
+          const guestId = String(req.headers['x-chessforge-guest-id'] || '');
+          const guestTokenValue = String(req.headers['x-chessforge-guest-token'] || '');
+          if (validGuestToken(guestId, guestTokenValue)) playerId = guestId;
+        }
+        if (!playerId) {
+          res.writeHead(401, { 'Content-Type':'application/json; charset=utf-8', 'Cache-Control':'no-store' });
+          res.end(JSON.stringify({ error:'Sign in or verify your guest player profile to view private game history.' })); return true;
+        }
+        const profile = players.get(playerId) || { rating:1200, games:0, wins:0, draws:0, losses:0, best:1200 };
+        const matches = serviceStore.matches.filter(match => match.whiteId === playerId || match.blackId === playerId).slice(0,60).map(match => {
+          const yourColor = match.whiteId === playerId ? 'white' : 'black';
+          const yourResult = match.result === '1/2-1/2' ? 'draw' : (match.result === (yourColor === 'white' ? '1-0' : '0-1') ? 'win' : 'loss');
+          const change = match.ratingChange?.[yourColor]?.change ?? null;
+          return {
+            id:match.id, date:match.date, result:match.result, title:match.title, rated:Boolean(match.rated),
+            timeControl:match.timeControl || '', tournamentId:match.tournamentId || null, tournamentRound:match.tournamentRound || null,
+            white:match.white, black:match.black, yourColor, yourResult, myRatingChange:change,
+            myRatingBefore:match.ratingChange?.[yourColor]?.before ?? null, myRatingAfter:match.ratingChange?.[yourColor]?.after ?? null,
+            moves:(match.moves || []).slice(-180).map(move => ({ ply:move.ply, number:move.number, side:move.side, san:move.san, uci:move.uci }))
+          };
+        });
+        res.writeHead(200, { 'Content-Type':'application/json; charset=utf-8', 'Cache-Control':'no-store', 'Vary':'Cookie, X-ChessForge-Guest-Id' });
+        res.end(JSON.stringify({ profile:{ rating:profile.rating, games:profile.games, wins:profile.wins, draws:profile.draws, losses:profile.losses, best:profile.best }, matches })); return true;
+      }
       if (req.method === 'GET' && url.pathname === '/api/online/health') {
         const activeRooms = [...rooms.values()].filter(r => r.status === 'active' || r.status === 'paused' || r.status === 'waiting').length;
         res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
@@ -878,7 +907,7 @@ export async function attachOnlineMultiplayer(server, options = {}) {
         const limit = Math.max(1, Math.min(100, Number(url.searchParams.get('limit')) || 25));
         const board = [...players.values()].filter(p => p.games > 0).sort((a, b) => b.rating - a.rating || b.wins - a.wins || a.name.localeCompare(b.name)).slice(0, limit).map((p, i) => ({ rank: i + 1, id: p.id, name: p.name, rating: p.rating, games: p.games, wins: p.wins, draws: p.draws, losses: p.losses }));
         res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
-        const matches = serviceStore.matches.slice(0, 20).map(({ whiteId, blackId, ...match }) => match);
+        const matches = serviceStore.matches.slice(0, 20).map(({ whiteId, blackId, moves, ...match }) => match);
         res.end(JSON.stringify({ leaderboard: board, matches })); return true;
       }
       return false;

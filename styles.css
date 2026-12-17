@@ -113,6 +113,42 @@ body[data-theme="dark"] .sidebar,body[data-theme="dark"] .topbar,body[data-theme
 body[data-theme="dark"] .nav-item{color:#c3c2b7}body[data-theme="dark"] .nav-item.active{background:#3b463a;color:#e9eee4}body[data-theme="dark"] .hero{background:#313b32;color:#f3efe4;border-color:#485247}body[data-theme="dark"] .hero p{color:#d0d0c3}body[data-theme="dark"] .course-summary,body[data-theme="dark"] .settings-card,body[data-theme="dark"] .settings-aside-card,body[data-theme="dark"] .coach-workspace{background:var(--paper)}body[data-theme="dark"] .coach-chat-log{background:#2a3029}body[data-theme="dark"] .chat-bubble,body[data-theme="dark"] .coach-empty,body[data-theme="dark"] .settings-fields .select-control,body[data-theme="dark"] .settings-fields .text-control,body[data-theme="dark"] .coach-compose-main textarea,body[data-theme="dark"] .ai-compose textarea{background:#343a32;color:#eeeade;border-color:#51574d}body[data-theme="dark"] .setting-toggle,body[data-theme="dark"] .ai-explainer{background:#333a31;border-color:#4b5146}body[data-theme="dark"] .filter-button{color:#d3d0c5;border-color:#51574d}body[data-theme="dark"] .filter-button.active{background:#d2c5ae;color:#272923}body[data-theme="dark"] .learning-notes{background:#2a3029}body[data-theme="dark"] .learning-notes p{color:#c2bfb2}body[data-theme="dark"] .course-summary small,body[data-theme="dark"] .settings-section-head p,body[data-theme="dark"] .settings-fields label,body[data-theme="dark"] .settings-aside-card ul{color:#d1cec2}
 body[data-board-theme="green"] .square.light{background:#e9e7d8}body[data-board-theme="green"] .square.dark{background:#76906f}body[data-board-theme="green"] .square.last-move.light{background:#d9ce8a}body[data-board-theme="green"] .square.last-move.dark{background:#a9ae70}
 body[data-board-theme="slate"] .square.light{background:#e6e7e2}body[data-board-theme="slate"] .square.dark{background:#81939b}body[data-board-theme="slate"] .square.last-move.light{background:#d9d29a}body[data-board-theme="slate"] .square.last-move.dark{background:#a9aa78}
+
+/* Tutor: keep chat scrolling inside the workspace, not by shifting the page. */
+.coach-workspace{display:flex;flex-direction:column;min-width:0;overflow:visible}
+.coach-topline,.coach-context,.coach-profile-summary,.coach-suggestions,.coach-compose-main,.coach-compose-hint,.coach-footline{flex:0 0 auto;min-width:0}
+.coach-profile-summary{display:flex;flex-wrap:wrap;align-items:baseline;gap:5px 12px;padding:12px 19px;background:#f4f1e8;border-bottom:1px solid var(--line);color:#6d6b61;font-size:10px;line-height:1.5}
+.coach-profile-summary strong{font:700 13px Georgia,serif;color:#354336}
+.coach-profile-summary span{font-weight:700;color:#54634f}
+.coach-profile-summary small{flex-basis:100%;color:#888477;font-size:9px}
+.coach-chat-log{height:clamp(260px,42dvh,500px);min-height:260px;max-height:500px;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;scroll-behavior:smooth;scrollbar-gutter:stable;overflow-wrap:anywhere}
+.chat-line{min-width:0;max-width:min(820px,94%)}
+.chat-bubble{min-width:0;overflow-wrap:anywhere;word-break:break-word}
+.coach-compose-main{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:end;gap:10px;padding:12px 16px;background:#f8f6f0;border-top:1px solid var(--line)}
+.coach-compose-main textarea{display:block;width:100%;min-width:0;min-height:44px;max-height:144px;height:44px;resize:none;overflow-y:auto;line-height:1.5;padding:11px 12px;border:1px solid #cfc8ba;border-radius:3px;background:#fffefa;color:var(--ink);font:13px/1.5 'Segoe UI',Arial,sans-serif;outline-offset:1px}
+.coach-compose-main textarea:focus{border-color:#8c9b83;outline:2px solid #8c9b8326}
+.coach-send-button{min-width:96px;height:44px;align-self:end;white-space:nowrap}
+.coach-send-button:disabled{opacity:.55;cursor:wait}
+.coach-compose-hint{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:0 16px 10px;background:#f8f6f0;color:#898579;font-size:9px}
+.coach-compose-hint span:first-child{font-weight:700;color:#6a7566}
+.coach-footline{align-items:flex-start;flex-wrap:wrap;padding:8px 16px 13px;border-top:1px solid var(--line);line-height:1.5}
+body[data-theme="dark"] .coach-profile-summary{background:#30372f;color:#c4c3b6;border-color:#444a40}
+body[data-theme="dark"] .coach-profile-summary strong,body[data-theme="dark"] .coach-profile-summary span{color:#d4ddca}
+body[data-theme="dark"] .coach-compose-hint{background:#242a24;color:#b7b5a9}
+body[data-theme="dark"] .coach-compose-hint span:first-child{color:#d1dac8}
+@media(max-width:720px){
+ .coach-context{gap:7px 12px;padding:9px 13px;font-size:8px}
+ .coach-profile-summary{padding:10px 13px}
+ .coach-chat-log{height:clamp(240px,44dvh,430px);min-height:240px;padding:16px 12px;gap:11px}
+ .chat-line{max-width:96%}
+ .coach-compose-main{grid-template-columns:minmax(0,1fr);padding:10px 12px;gap:7px}
+ .coach-compose-main textarea{height:44px;max-height:130px}
+ .coach-send-button{width:100%;height:40px}
+ .coach-compose-hint,.coach-footline{padding-left:12px;padding-right:12px}
+}
+@media(max-width:420px){.coach-topline{padding:12px}.coach-topline strong{font-size:14px}.coach-suggestions{padding-left:12px;padding-right:12px}.suggestion-chip{font-size:9px;padding:7px 8px}}
+
+body[data-theme="dark"] .coach-compose-main textarea{background:#343a32;color:#eeeade;border-color:#51574d}
 @media(max-width:980px){.settings-layout{grid-template-columns:1fr}.settings-aside{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:720px){.settings-fields.two-col,.settings-toggles,.learning-notes{grid-template-columns:1fr}.learning-notes>div{border-right:0;border-bottom:1px solid var(--line)}.learning-notes>div:last-child{border-bottom:0}.settings-aside{grid-template-columns:1fr}.coach-compose-main{flex-direction:column;align-items:stretch}.coach-compose-main .btn{align-self:flex-end}.coach-footline{flex-direction:column;align-items:flex-start}.course-summary{align-items:flex-start;flex-direction:column}.course-progress{width:100%}.lesson-toolbar{align-items:flex-start}.page-intro h2{font-size:25px}.modal{padding:16px;max-height:92vh}.ai-compose{flex-direction:column;align-items:stretch}.ai-compose .btn{align-self:flex-end}}
 
