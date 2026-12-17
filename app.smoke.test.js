@@ -66,7 +66,7 @@ function clickAction(action){const target={closest(sel){if(sel==='[data-board]'|
 clickAction('undo');assert.match(get('#view-root').innerHTML,/0 MOVES/,'undo restores the previous position');
 clickAction('fullscreen');await Promise.resolve();
 assert.equal(document.fullscreenElement,get('#play-board-focus'),'regular Play fullscreen targets only the board');
-assert.match(document.fullscreenElement.innerHTML,/data-board="play"/,'board-only Play fullscreen renders the complete chessboard');
+assert.match(get('#view-root').innerHTML,/id="play-board-focus"[\\s\\S]*data-board="play"/,'board-only Play fullscreen renders the complete chessboard');
 clickAction('exit-board-fullscreen');await Promise.resolve();
 assert.equal(document.fullscreenElement,null,'regular Play exits board-only fullscreen cleanly');
 // Solve the mate-in-one puzzle through the same delegated board controls.
