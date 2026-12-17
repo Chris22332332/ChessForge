@@ -35,7 +35,7 @@ assert.match(blueprint, /healthCheckPath:\s*\/api\/online\/health/, 'Render chec
 assert.match(blueprint, /autoDeployTrigger:\s*checksPass/, 'automatic deploys wait for successful GitHub checks');
 assert.doesNotMatch(blueprint, /^\s*disk:/m, 'Free Blueprint must not attempt to attach a paid persistent disk');
 assert.match(blueprint, /CHESSFORGE_DATA_DIR[\s\S]*?value:\s*\/tmp\/chessforge-data/, 'the Free service writes to its writable temporary directory');
-assert.match(readme, /Free Render storage is temporary/i, 'README warns that Free storage is temporary');
+assert.match(readme, /Free storage limitation/i, 'README warns that Free storage is temporary');
 assert.match(blueprint, new RegExp(`value:\\s*${nodeVersion.replaceAll('.', '\\.')}`), 'Render Node version matches the pinned version');
 assert.match(workflow, new RegExp(`node-version:\\s*${nodeVersion.replaceAll('.', '\\.')}`), 'GitHub CI uses the same pinned Node version');
 assert.ok(packageJson.engines.node.includes('22') && packageJson.engines.node.includes('27'), 'package supports the documented Node runtime range');
