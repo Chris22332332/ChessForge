@@ -6,9 +6,12 @@ import { attachOnlineMultiplayer } from './online-realtime.mjs';
 import { assertPublicEndpoint } from './network-safety.mjs';
 import { candidatesForApiKey } from './provider-detection.mjs';
 import { createAccountService } from './account-auth.mjs';
+import { prepareDataDirectory } from './data-directory.mjs';
 
 const ROOT = path.dirname(fileURLToPath(import.meta.url));
-const DATA_DIR = path.resolve(process.env.CHESSFORGE_DATA_DIR || path.join(ROOT, 'data'));
+const storage = await prepareDataDirectory(process.env.CHESSFORGE_DATA_DIR || path.join(ROOT, 'data'));
+const DATA_DIR = storage.path;
+if (storage.fallback) console.warn(`[storage] ${storage.requested} is not writable (${storage.reason}); using temporary storage at ${DATA_DIR}. Data on this free instance may be lost when Render replaces the container.`);
 const HOST = process.env.HOST || '127.0.0.1';
 const PORT = Number(process.env.PORT || process.env.CHESSFORGE_PORT || 4173);
 const MAX_BODY = 1024 * 1024;
@@ -241,7 +244,7 @@ const server=http.createServer(async(req,res)=>{
   res.writeHead(405,{'Content-Type':'text/plain'});res.end('Method not allowed');
 });
 
-online = await attachOnlineMultiplayer(server, { root: ROOT, accountService: accounts });
+online = await attachOnlineMultiplayer(server, { root: ROOT, accountService: accounts, dataDir: DATA_DIR });
 server.listen(PORT,HOST,()=>console.log(`ChessForge 3.6.0 is running at http://${HOST}:${PORT}`));
 
 let shuttingDown = false;
