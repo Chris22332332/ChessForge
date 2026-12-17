@@ -184,7 +184,9 @@ assert.ok(document.body.classes.has('chess-battle-board-fullscreen'),'board-only
 // A legal move re-renders the board. The Fullscreen element itself must stay mounted.
 clickBoard('battle','e2');clickBoard('battle','e4');
 assert.equal(document.fullscreenElement,retainedFullscreenStage,'playing a move does not eject the match from fullscreen');
-assert.match(retainedFullscreenStage.innerHTML,/data-sq="h1"/,'fullscreen board re-renders all squares in place after a move');
+assert.match(retainedFullscreenStage.innerHTML,/data-bottom-color="black"/,'fullscreen rotates the board toward Black after White moves');
+assert.match(retainedFullscreenStage.innerHTML,/data-sq="h1"/,'fullscreen board re-renders the rotated square layout in place after a move');
+assert.ok(retainedFullscreenStage.innerHTML.indexOf('data-sq="h1"') < retainedFullscreenStage.innerHTML.indexOf('data-sq="a8"'),'Black-bottom fullscreen orders the squares from Black’s side');
 assert.match(retainedFullscreenStage.innerHTML,/board-focus-exit/,'fullscreen board retains its exit control after a move');
 clickAction('exit-board-fullscreen');
 await Promise.resolve();

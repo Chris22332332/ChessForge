@@ -714,9 +714,10 @@ body.chess-play-board-fullscreen #play-board-focus .board-frame,
 #battle-board-focus:fullscreen .board-frame,
 body.chess-battle-board-fullscreen #battle-board-focus .board-frame {
   width:min(100%,calc(100dvh - 24px),calc(100vw - 24px)) !important;
-  height:auto !important; max-width:none !important; max-height:100% !important;
+  height:min(100%,calc(100dvh - 24px),calc(100vw - 24px)) !important;
+  max-width:none !important; max-height:none !important; min-width:0 !important; min-height:0 !important;
   margin:0 !important; padding:clamp(4px,1vmin,9px) !important;
-  aspect-ratio:1 / 1 !important; box-sizing:border-box !important;
+  aspect-ratio:1 / 1 !important; box-sizing:border-box !important; flex:none !important;
   background:#8e927e !important; border:1px solid #8e927e !important;
   box-shadow:0 12px 48px #0007 !important;
 }

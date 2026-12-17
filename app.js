@@ -757,9 +757,11 @@ function makeGame(options = {}) {
 function makeAnalysis(position = initialState()) { return { position, history: [position], moves: [], selected: null, hint: null, best: [], fenInput: toFen(position) }; }
 const currentPosition = () => game.history[game.history.length - 1];
 const turnFacingOrientation = (position = currentPosition()) => position.turn === 1 ? 1 : -1;
-function syncHotSeatBoardOrientation() {
+function syncHotSeatBoardOrientation(position = currentPosition()) {
   if ((game.mode === 'local' || game.mode === 'battle') && game.autoFlip && !game.moveAnimating) {
-    game.orientation = turnFacingOrientation();
+    // The side whose turn it is must always be at the bottom when the move is ready.
+    // Keep the previous orientation only while the moving piece is animating.
+    game.orientation = turnFacingOrientation(position);
   }
 }
 const puzzlePosition = () => puzzleSession?.history[puzzleSession.history.length - 1];
@@ -1014,12 +1016,15 @@ function renderBattles() {
 
 function renderBattleBoardFocusInner() {
   const pos = currentPosition();
+  syncHotSeatBoardOrientation(pos);
   const promotion = game.pendingPromotion ? `<div class="promotion-row battle-promotion board-focus-promotion"><strong>Promote pawn:</strong>${['q','r','b','n'].map(p=>`<button class="btn btn-soft btn-small" data-promotion="${p}">${PIECE_GLYPHS[p.toUpperCase()]} ${({q:'Queen',r:'Rook',b:'Bishop',n:'Knight'})[p]}</button>`).join('')}</div>` : '';
   return `${renderBoard(pos,{id:'battle',orientation:game.orientation,selected:game.selected,hint:null,interactive:!game.moveAnimating,showMoveHints:false,extraClass:'battle-board-frame'})}${promotion}<button class="board-focus-exit" data-action="exit-board-fullscreen" aria-label="Exit board fullscreen" title="Exit fullscreen">×</button>`;
 }
 
 function renderBattleGame() {
-  const pos = currentPosition(), status = getGameStatus(game.history);
+  const pos = currentPosition();
+  syncHotSeatBoardOrientation(pos);
+  const status = getGameStatus(game.history);
   const whiteRecord = battlePlayer(game.whiteName), blackRecord = battlePlayer(game.blackName);
   const turnName = pos.turn === 1 ? game.whiteName : game.blackName;
   const turnColor = pos.turn === 1 ? 'White' : 'Black';
@@ -1035,11 +1040,12 @@ function renderBattleGame() {
     const whiteMove=game.moves[i], blackMove=game.moves[i+1];
     battleMovePairs.push(`<span class="battle-move-pair"><b>${Math.floor(i/2)+1}.</b><span class="white-san ${i===game.moves.length-1?'latest':''}"><small>W</small>${whiteMove?esc(whiteMove.san):'—'}</span><span class="black-san ${i+1===game.moves.length-1?'latest':''}"><small>B</small>${blackMove?esc(blackMove.san):'…'}</span></span>`);
   }
-  const whiteStrip = `<div class="battle-player-strip battle-player-white ${displayedTurnSide===1?'is-active':''}"><span class="battle-avatar">♙</span><div><strong>${esc(game.whiteName)}</strong><small>WHITE · WHITE PIECES</small></div><b>${whiteRecord.rating}</b><span class="battle-player-turn">${displayedTurnSide===1&&!game.completed?(moveInProgress?'MOVE IN PROGRESS':'TO MOVE'):''}</span></div>`;
-  const blackStrip = `<div class="battle-player-strip battle-player-black ${displayedTurnSide===-1?'is-active':''}"><span class="battle-avatar">♟</span><div><strong>${esc(game.blackName)}</strong><small>BLACK · BLACK PIECES</small></div><b>${blackRecord.rating}</b><span class="battle-player-turn">${displayedTurnSide===-1&&!game.completed?(moveInProgress?'MOVE IN PROGRESS':'TO MOVE'):''}</span></div>`;
-  // The color panels follow the board orientation: the player whose turn it is sits at the bottom.
-  const topStrip = game.orientation === 1 ? blackStrip : whiteStrip;
-  const bottomStrip = game.orientation === 1 ? whiteStrip : blackStrip;
+  const whiteStrip = `<div class="battle-player-strip battle-player-white ${displayedTurnSide===1?'is-active':''}" data-player-color="white"><span class="battle-avatar">♙</span><div><strong>${esc(game.whiteName)}</strong><small>WHITE · WHITE PIECES</small></div><b>${whiteRecord.rating}</b><span class="battle-player-turn">${displayedTurnSide===1&&!game.completed?(moveInProgress?'MOVE IN PROGRESS':'TO MOVE'):''}</span></div>`;
+  const blackStrip = `<div class="battle-player-strip battle-player-black ${displayedTurnSide===-1?'is-active':''}" data-player-color="black"><span class="battle-avatar">♟</span><div><strong>${esc(game.blackName)}</strong><small>BLACK · BLACK PIECES</small></div><b>${blackRecord.rating}</b><span class="battle-player-turn">${displayedTurnSide===-1&&!game.completed?(moveInProgress?'MOVE IN PROGRESS':'TO MOVE'):''}</span></div>`;
+  // Keep the player labels on the same end as their pieces. The player to move is always below the board.
+  const boardOrientation = game.orientation;
+  const topStrip = boardOrientation === 1 ? blackStrip : whiteStrip;
+  const bottomStrip = boardOrientation === 1 ? whiteStrip : blackStrip;
   const ratingLine = game.rated && game.battleRatingChange ? `
     <div class="battle-rating-result">
       <div><span>${esc(game.whiteName)}</span><strong>${game.battleRatingChange.white.before} → ${game.battleRatingChange.white.after}</strong><em class="${game.battleRatingChange.white.change>=0?'up':'down'}">${game.battleRatingChange.white.change>=0?'+':''}${game.battleRatingChange.white.change}</em></div>
