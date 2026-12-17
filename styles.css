@@ -652,3 +652,10 @@ img,canvas,video{max-width:100%}
   .online-join-fields-large{grid-template-columns:minmax(0,1fr)}
   .online-join-fields-large .btn{width:100%}
 }
+
+
+/* Room-code actions share one clean row on desktop and stack on small screens. */
+.topbar>div:first-child{min-width:0;flex:1}
+.online-join-fields-large{grid-template-columns:minmax(0,1fr) auto auto}
+.online-join-fields-large .btn{min-height:42px;white-space:nowrap}
+@media(max-width:760px){.online-join-fields-large{grid-template-columns:minmax(0,1fr)}}
