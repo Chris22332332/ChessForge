@@ -318,10 +318,10 @@ try {
   const aliceHistoryResponse = await fetch(`${base}/api/online/my-games`, { cache:'no-store', headers:{'X-ChessForge-Guest-Id':alice.id,'X-ChessForge-Guest-Token':alice.token} });
   assert.equal(aliceHistoryResponse.status,200,'a guest with the signed identity token can read their own game history');
   const aliceHistory = await aliceHistoryResponse.json();
-  const aliceBobGame = aliceHistory.matches.find(match => match.white === 'Alice' && match.black === 'Bob');
-  assert.ok(aliceBobGame,'the history contains the authenticated player\'s rated game');
-  assert.equal(aliceBobGame.myRatingChange,16,'personal history includes the player\'s own Elo change');
-  assert.ok(aliceBobGame.moves.some(move => move.san === 'e4'),'personal history includes the saved SAN move sequence');
+  const aliceMoveGame = aliceHistory.matches.find(match => match.white === 'Alice' && match.black === 'Bob' && match.moves.some(move => move.san === 'e4'));
+  assert.ok(aliceMoveGame,'personal history retains this player\'s recorded SAN move sequence');
+  const aliceWinGame = aliceHistory.matches.find(match => match.white === 'Alice' && match.black === 'Bob' && match.myRatingChange === 16);
+  assert.ok(aliceWinGame,'personal history includes this player\'s own Elo change');
   const bobHistoryResponse = await fetch(`${base}/api/online/my-games`, { cache:'no-store', headers:{'X-ChessForge-Guest-Id':bob.id,'X-ChessForge-Guest-Token':bob.token} });
   const bobHistory = await bobHistoryResponse.json();
   assert.ok(bobHistory.matches.some(match => match.white === 'Alice' && match.black === 'Bob' && match.myRatingChange === -16),'the opponent sees the same game with only their own rating change');

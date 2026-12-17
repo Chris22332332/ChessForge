@@ -56,7 +56,7 @@ function safeProgress(input) {
       blackRatingBefore:m.blackRatingBefore===null||m.blackRatingBefore===undefined?null:clamp(m.blackRatingBefore,0,4000),
       whiteRatingAfter:m.whiteRatingAfter===null||m.whiteRatingAfter===undefined?null:clamp(m.whiteRatingAfter,0,4000),
       blackRatingAfter:m.blackRatingAfter===null||m.blackRatingAfter===undefined?null:clamp(m.blackRatingAfter,0,4000),
-      moves:(Array.isArray(m.moves)?m.moves:[]).slice(0,120).map(s=>String(s||'').replace(/[\\u0000-\\u001f]/g,'').slice(0,16)).filter(Boolean), finalFen:String(m.finalFen||'').slice(0,120)
+      moves:(Array.isArray(m.moves)?m.moves:[]).slice(0,120).map(s=>String(s||'').replace(/[\u0000-\u001f]/g,'').slice(0,16)).filter(Boolean), finalFen:String(m.finalFen||'').slice(0,120)
     }))
   };
   if (stats.dayCounts && typeof stats.dayCounts === 'object' && !Array.isArray(stats.dayCounts)) {

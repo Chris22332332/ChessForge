@@ -119,7 +119,7 @@ assert.match(get('#view-root').innerHTML,/coach-profile-summary/,'AI tutor shows
 assert.match(get('#view-root').innerHTML,/coach-compose-hint/,'AI tutor explains Enter and Shift+Enter controls');
 assert.match(get('#view-root').innerHTML,/Ask about a move, your games/,'AI tutor composer invites game-history questions');
 const tutorSource=fs.readFileSync(new URL('./app.js',import.meta.url),'utf8');
-assert.match(tutorSource,/e\\.key==='Enter'&&!e\\.shiftKey&&!e\\.isComposing&&e\\.target\\.matches\\('#coach-input'\\)/,'plain Enter sends a tutor message');
+assert.ok(tutorSource.includes("if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing&&e.target.matches('#coach-input'))"),'plain Enter sends a tutor message');
 assert.match(tutorSource,/buildTutorPlayerContext/,'tutor prompt includes the player\'s saved game context');
 assert.match(tutorSource,/personalizeTutor/,'game-history sharing can be disabled in settings');
 // Enter a lesson through the delegated click handler.
